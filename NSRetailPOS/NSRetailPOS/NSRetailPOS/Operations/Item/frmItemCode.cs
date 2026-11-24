@@ -154,8 +154,6 @@ namespace NSRetailPOS.Operations.Items
                     drNewItemCode["SKUCODE"] = itemObj.SKUCode;
                     drNewItemCode["CATEGORYNAME"] = itemObj.CategoryName;
                     drNewItemCode["SUBCATEGORYNAME"] = itemObj.SubCategoryName;
-                    drNewItemCode["CREATEDBY"] = Utility.loginInfo.UserFullName;
-                    drNewItemCode["CREATEDDATE"] = DateTime.Now;
                     dtItemCodeList.Rows.Add(drNewItemCode);
                 }
 

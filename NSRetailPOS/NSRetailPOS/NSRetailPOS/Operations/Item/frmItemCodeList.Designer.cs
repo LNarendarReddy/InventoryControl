@@ -48,12 +48,16 @@
             this.gridColumn5 = new DevExpress.XtraGrid.Columns.GridColumn();
             this.gridColumn12 = new DevExpress.XtraGrid.Columns.GridColumn();
             this.gridColumn13 = new DevExpress.XtraGrid.Columns.GridColumn();
-            this.gridColumn4 = new DevExpress.XtraGrid.Columns.GridColumn();
-            this.gridColumn8 = new DevExpress.XtraGrid.Columns.GridColumn();
-            this.gridColumn9 = new DevExpress.XtraGrid.Columns.GridColumn();
-            this.gridColumn10 = new DevExpress.XtraGrid.Columns.GridColumn();
-            this.gridColumn11 = new DevExpress.XtraGrid.Columns.GridColumn();
             this.gridColumn14 = new DevExpress.XtraGrid.Columns.GridColumn();
+            this.colGSTCode = new DevExpress.XtraGrid.Columns.GridColumn();
+            this.colParentSKU = new DevExpress.XtraGrid.Columns.GridColumn();
+            this.colParentItemName = new DevExpress.XtraGrid.Columns.GridColumn();
+            this.colMultiplier = new DevExpress.XtraGrid.Columns.GridColumn();
+            this.colClassification = new DevExpress.XtraGrid.Columns.GridColumn();
+            this.colSubClassification = new DevExpress.XtraGrid.Columns.GridColumn();
+            this.colBrand = new DevExpress.XtraGrid.Columns.GridColumn();
+            this.colManufacturer = new DevExpress.XtraGrid.Columns.GridColumn();
+            this.colUQC = new DevExpress.XtraGrid.Columns.GridColumn();
             this.Root = new DevExpress.XtraLayout.LayoutControlGroup();
             this.layoutControlItem1 = new DevExpress.XtraLayout.LayoutControlItem();
             this.layoutControlItem2 = new DevExpress.XtraLayout.LayoutControlItem();
@@ -235,17 +239,22 @@
             this.gridColumn5,
             this.gridColumn12,
             this.gridColumn13,
-            this.gridColumn4,
-            this.gridColumn8,
-            this.gridColumn9,
-            this.gridColumn10,
-            this.gridColumn11,
             this.gridColumn14,
-            this.gridColumn15});
+            this.gridColumn15,
+            this.colGSTCode,
+            this.colParentSKU,
+            this.colParentItemName,
+            this.colMultiplier,
+            this.colClassification,
+            this.colSubClassification,
+            this.colBrand,
+            this.colManufacturer,
+            this.colUQC});
             this.gvItemList.GridControl = this.gcItemList;
             this.gvItemList.Name = "gvItemList";
             this.gvItemList.OptionsClipboard.CopyColumnHeaders = DevExpress.Utils.DefaultBoolean.False;
             this.gvItemList.OptionsFind.FindMode = DevExpress.XtraEditors.FindMode.Always;
+            this.gvItemList.OptionsView.ColumnAutoWidth = false;
             this.gvItemList.OptionsView.ShowFooter = true;
             this.gvItemList.OptionsView.ShowGroupPanel = false;
             this.gvItemList.PopupMenuShowing += new DevExpress.XtraGrid.Views.Grid.PopupMenuShowingEventHandler(this.gvItemList_PopupMenuShowing);
@@ -273,6 +282,7 @@
             this.gridColumn3.OptionsColumn.ReadOnly = true;
             this.gridColumn3.Visible = true;
             this.gridColumn3.VisibleIndex = 0;
+            this.gridColumn3.Width = 110;
             // 
             // gridColumn2
             // 
@@ -282,7 +292,7 @@
             this.gridColumn2.OptionsColumn.AllowEdit = false;
             this.gridColumn2.Visible = true;
             this.gridColumn2.VisibleIndex = 1;
-            this.gridColumn2.Width = 135;
+            this.gridColumn2.Width = 180;
             // 
             // gridColumn7
             // 
@@ -292,6 +302,7 @@
             this.gridColumn7.OptionsColumn.ReadOnly = true;
             this.gridColumn7.Visible = true;
             this.gridColumn7.VisibleIndex = 2;
+            this.gridColumn7.Width = 105;
             // 
             // gridColumn5
             // 
@@ -301,6 +312,7 @@
             this.gridColumn5.OptionsColumn.AllowEdit = false;
             this.gridColumn5.Visible = true;
             this.gridColumn5.VisibleIndex = 3;
+            this.gridColumn5.Width = 100;
             // 
             // gridColumn12
             // 
@@ -310,6 +322,7 @@
             this.gridColumn12.OptionsColumn.AllowEdit = false;
             this.gridColumn12.Visible = true;
             this.gridColumn12.VisibleIndex = 4;
+            this.gridColumn12.Width = 100;
             // 
             // gridColumn13
             // 
@@ -321,48 +334,6 @@
             this.gridColumn13.Visible = true;
             this.gridColumn13.VisibleIndex = 5;
             this.gridColumn13.Width = 64;
-            // 
-            // gridColumn4
-            // 
-            this.gridColumn4.Caption = "Description";
-            this.gridColumn4.FieldName = "DESCRIPTION";
-            this.gridColumn4.Name = "gridColumn4";
-            this.gridColumn4.OptionsColumn.AllowEdit = false;
-            this.gridColumn4.Width = 178;
-            // 
-            // gridColumn8
-            // 
-            this.gridColumn8.Caption = "Created By";
-            this.gridColumn8.FieldName = "CREATEDBY";
-            this.gridColumn8.Name = "gridColumn8";
-            this.gridColumn8.OptionsColumn.AllowEdit = false;
-            this.gridColumn8.Visible = true;
-            this.gridColumn8.VisibleIndex = 6;
-            this.gridColumn8.Width = 86;
-            // 
-            // gridColumn9
-            // 
-            this.gridColumn9.Caption = "Created Date";
-            this.gridColumn9.FieldName = "CREATEDDATE";
-            this.gridColumn9.Name = "gridColumn9";
-            this.gridColumn9.OptionsColumn.AllowEdit = false;
-            this.gridColumn9.Visible = true;
-            this.gridColumn9.VisibleIndex = 7;
-            this.gridColumn9.Width = 125;
-            // 
-            // gridColumn10
-            // 
-            this.gridColumn10.Caption = "Updated By";
-            this.gridColumn10.FieldName = "UPDATEDBY";
-            this.gridColumn10.Name = "gridColumn10";
-            this.gridColumn10.OptionsColumn.AllowEdit = false;
-            // 
-            // gridColumn11
-            // 
-            this.gridColumn11.Caption = "Updated Date";
-            this.gridColumn11.FieldName = "UPDATEDATE";
-            this.gridColumn11.Name = "gridColumn11";
-            this.gridColumn11.OptionsColumn.AllowEdit = false;
             // 
             // gridColumn14
             // 
@@ -570,7 +541,98 @@
             this.gridColumn15.FieldName = "HSNCODE";
             this.gridColumn15.Name = "gridColumn15";
             this.gridColumn15.Visible = true;
-            this.gridColumn15.VisibleIndex = 8;
+            this.gridColumn15.OptionsColumn.AllowEdit = false;
+            this.gridColumn15.VisibleIndex = 6;
+            //
+            // colGSTCode
+            //
+            this.colGSTCode.Caption = "GST Code";
+            this.colGSTCode.FieldName = "GSTCODE";
+            this.colGSTCode.Name = "colGSTCode";
+            this.colGSTCode.OptionsColumn.AllowEdit = false;
+            this.colGSTCode.Visible = true;
+            this.colGSTCode.VisibleIndex = 7;
+            this.colGSTCode.Width = 85;
+            //
+            // colParentSKU
+            //
+            this.colParentSKU.Caption = "Parent SKU";
+            this.colParentSKU.FieldName = "PARENTSKUCODE";
+            this.colParentSKU.Name = "colParentSKU";
+            this.colParentSKU.OptionsColumn.AllowEdit = false;
+            this.colParentSKU.Visible = true;
+            this.colParentSKU.VisibleIndex = 8;
+            this.colParentSKU.Width = 100;
+            //
+            // colParentItemName
+            //
+            this.colParentItemName.Caption = "Parent Item Name";
+            this.colParentItemName.FieldName = "PARENTITEMNAME";
+            this.colParentItemName.Name = "colParentItemName";
+            this.colParentItemName.OptionsColumn.AllowEdit = false;
+            this.colParentItemName.Visible = true;
+            this.colParentItemName.VisibleIndex = 9;
+            this.colParentItemName.Width = 150;
+            //
+            // colMultiplier
+            //
+            this.colMultiplier.Caption = "Multiplier";
+            this.colMultiplier.FieldName = "MULTIPLIER";
+            this.colMultiplier.Name = "colMultiplier";
+            this.colMultiplier.OptionsColumn.AllowEdit = false;
+            this.colMultiplier.Visible = true;
+            this.colMultiplier.VisibleIndex = 10;
+            this.colMultiplier.Width = 80;
+            //
+            // colClassification
+            //
+            this.colClassification.Caption = "Classification";
+            this.colClassification.FieldName = "CLASSIFICATIONNAME";
+            this.colClassification.Name = "colClassification";
+            this.colClassification.OptionsColumn.AllowEdit = false;
+            this.colClassification.Visible = true;
+            this.colClassification.VisibleIndex = 11;
+            this.colClassification.Width = 110;
+            //
+            // colSubClassification
+            //
+            this.colSubClassification.Caption = "Sub Classification";
+            this.colSubClassification.FieldName = "SUBCLASSIFICATIONNAME";
+            this.colSubClassification.Name = "colSubClassification";
+            this.colSubClassification.OptionsColumn.AllowEdit = false;
+            this.colSubClassification.Visible = true;
+            this.colSubClassification.VisibleIndex = 12;
+            this.colSubClassification.Width = 120;
+            //
+            // colBrand
+            //
+            this.colBrand.Caption = "Brand";
+            this.colBrand.FieldName = "BRANDNAME";
+            this.colBrand.Name = "colBrand";
+            this.colBrand.OptionsColumn.AllowEdit = false;
+            this.colBrand.Visible = true;
+            this.colBrand.VisibleIndex = 13;
+            this.colBrand.Width = 100;
+            //
+            // colManufacturer
+            //
+            this.colManufacturer.Caption = "Manufacturer";
+            this.colManufacturer.FieldName = "MANUFACTURERNAME";
+            this.colManufacturer.Name = "colManufacturer";
+            this.colManufacturer.OptionsColumn.AllowEdit = false;
+            this.colManufacturer.Visible = true;
+            this.colManufacturer.VisibleIndex = 14;
+            this.colManufacturer.Width = 120;
+            //
+            // colUQC
+            //
+            this.colUQC.Caption = "UQC";
+            this.colUQC.FieldName = "UQCNAME";
+            this.colUQC.Name = "colUQC";
+            this.colUQC.OptionsColumn.AllowEdit = false;
+            this.colUQC.Visible = true;
+            this.colUQC.VisibleIndex = 15;
+            this.colUQC.Width = 85;
             // 
             // frmItemCodeList
             // 
@@ -618,11 +680,6 @@
         private DevExpress.XtraGrid.Views.Grid.GridView gvItemList;
         private DevExpress.XtraGrid.Columns.GridColumn gridColumn1;
         private DevExpress.XtraGrid.Columns.GridColumn gridColumn2;
-        private DevExpress.XtraGrid.Columns.GridColumn gridColumn4;
-        private DevExpress.XtraGrid.Columns.GridColumn gridColumn8;
-        private DevExpress.XtraGrid.Columns.GridColumn gridColumn9;
-        private DevExpress.XtraGrid.Columns.GridColumn gridColumn10;
-        private DevExpress.XtraGrid.Columns.GridColumn gridColumn11;
         private DevExpress.XtraLayout.LayoutControlGroup Root;
         private DevExpress.XtraLayout.LayoutControlItem layoutControlItem1;
         private DevExpress.XtraLayout.LayoutControlItem layoutControlItem2;
@@ -653,5 +710,14 @@
         private DevExpress.XtraLayout.LayoutControlItem layoutControlItem8;
         private DevExpress.XtraGrid.Columns.GridColumn gridColumn14;
         private DevExpress.XtraGrid.Columns.GridColumn gridColumn15;
+        private DevExpress.XtraGrid.Columns.GridColumn colGSTCode;
+        private DevExpress.XtraGrid.Columns.GridColumn colParentSKU;
+        private DevExpress.XtraGrid.Columns.GridColumn colParentItemName;
+        private DevExpress.XtraGrid.Columns.GridColumn colMultiplier;
+        private DevExpress.XtraGrid.Columns.GridColumn colClassification;
+        private DevExpress.XtraGrid.Columns.GridColumn colSubClassification;
+        private DevExpress.XtraGrid.Columns.GridColumn colBrand;
+        private DevExpress.XtraGrid.Columns.GridColumn colManufacturer;
+        private DevExpress.XtraGrid.Columns.GridColumn colUQC;
     }
 }
