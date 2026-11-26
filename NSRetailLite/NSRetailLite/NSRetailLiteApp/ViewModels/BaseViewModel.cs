@@ -31,13 +31,13 @@ namespace NSRetailLiteApp.ViewModels
         };
 
         protected async Task<T> PostAsync<T>(string path, T callingObject, Dictionary<string, string?> values
-            , bool displayAlert = true, bool showResponse = false) where T : BaseObservableObject
+            , bool displayAlert = true, bool showResponse = false, bool skipParse = false) where T : BaseObservableObject
         {
             IsLoading = true;
             try
             {
                 HttpResponseMessage responseMessage = await httpClient.PostAsync(QueryHelpers.AddQueryString($"{URL}{path}", values), null);
-                ProcessResponse(responseMessage, ref callingObject, displayAlert, showResponse);
+                ProcessResponse(responseMessage, ref callingObject, displayAlert, showResponse, skipParse);
             }
             catch (Exception ex)
             {
@@ -47,13 +47,14 @@ namespace NSRetailLiteApp.ViewModels
             return callingObject;
         }
 
-        protected async Task<T> PostAsyncAsContent<T>(string path, T callingObject, bool displayAlert = true, bool showResponse = false) where T : BaseObservableObject
+        protected async Task<T> PostAsyncAsContent<T>(string path, T callingObject, bool displayAlert = true
+            , bool showResponse = false, bool skipParse = false) where T : BaseObservableObject
         {
             IsLoading = true;
             try
             {
                 HttpResponseMessage responseMessage = await httpClient.PostAsJsonAsync($"{URL}{path}", callingObject);
-                ProcessResponse(responseMessage, ref callingObject, displayAlert, showResponse);
+                ProcessResponse(responseMessage, ref callingObject, displayAlert, showResponse, skipParse);
             }
             catch (Exception ex)
             {
@@ -104,9 +105,9 @@ namespace NSRetailLiteApp.ViewModels
         }
 
         public void ProcessResponse<T>(HttpResponseMessage message, ref T callingObject, bool displayAlert = true
-            , bool showResponse = false) where T : BaseObservableObject
+            , bool showResponse = false, bool skipParse = false) where T : BaseObservableObject
         {
-            ReadResponse(message, ref callingObject, showResponse);
+            ReadResponse(message, ref callingObject, showResponse, skipParse);
             DisplayErrorMessage(callingObject, displayAlert);
         }
 
@@ -122,7 +123,7 @@ namespace NSRetailLiteApp.ViewModels
             DisplayErrorMessage(callingObject, displayAlert);
         }
 
-        private void ReadResponse<T>(HttpResponseMessage message, ref T callingObject, bool showResponse) where T : BaseObservableObject
+        private void ReadResponse<T>(HttpResponseMessage message, ref T callingObject, bool showResponse, bool skipParse) where T : BaseObservableObject
         {
             if (message == null)
             {
@@ -145,11 +146,13 @@ namespace NSRetailLiteApp.ViewModels
                 return;
             }
 
-            if(showResponse)
+            if (showResponse)
             {
                 DisplayAlert("Response", responeMessage, "OK");
                 return;
             }
+
+            if (skipParse) return;
 
             if (int.TryParse(responeMessage, out int ID))
             {

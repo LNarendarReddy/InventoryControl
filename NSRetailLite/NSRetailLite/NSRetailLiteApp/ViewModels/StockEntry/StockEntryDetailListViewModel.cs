@@ -193,7 +193,7 @@ namespace NSRetailLiteApp.ViewModels.StockEntry
                       {
                         { "StockEntryDetailID", item.StockEntryDetailId.ToString() },
                         { "UserID", HomePageViewModel.User.UserId.ToString() }
-                      }, displayAlert: true, showResponse: false);
+                      }, displayAlert: true, showResponse: false, skipParse: true);
 
                 if (deleted.Exception != null) return;
             }
