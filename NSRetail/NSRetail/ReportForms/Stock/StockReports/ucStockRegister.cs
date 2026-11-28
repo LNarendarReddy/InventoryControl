@@ -8,8 +8,15 @@ namespace NSRetail.ReportForms.Stock.StockReports
 {
     public partial class ucStockRegister : SearchCriteriaBase
     {
-        public ucStockRegister()
+        private readonly string procedureName;
+
+        public ucStockRegister() : this("USP_RPT_STOCK_REGISTER_BRANCH")
         {
+        }
+
+        public ucStockRegister(string procedureName)
+        {
+            this.procedureName = procedureName;
             InitializeComponent();
 
             dtpFromDate.DateTime = DateTime.Today.AddDays(-7);
@@ -76,7 +83,7 @@ namespace NSRetail.ReportForms.Stock.StockReports
 
         public override object GetData()
         {
-            return GetReportData("USP_RPT_STOCK_REGISTER_BRANCH", new Dictionary<string, object>
+            return GetReportData(procedureName, new Dictionary<string, object>
             {
                 { "FromDate", dtpFromDate.DateTime.Date },
                 { "ToDate", dtpToDate.DateTime.Date },

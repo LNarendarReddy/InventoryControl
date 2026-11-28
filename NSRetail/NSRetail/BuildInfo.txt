@@ -1,4 +1,8 @@
-﻿v4.2.4
+﻿v4.2.5
+-- Added New Stock As on Date (Branch) and New Stock Register (Branch) under Stock Reports for side-by-side comparison with the existing reports.
+-- New Stock Register (Branch) uses the new stock calculation for opening balances and optional closing reconciliation.
+
+v4.2.4
 -- Included unconfigured payment modes in Counter Payment Gateway Mappings with a Gateway Configured status column.
 -- Added Edit Gateway Configuration to the report right-click menu, using the existing Counter Update permission and refreshing the report after saving.
 -- Included Mobikwik payment amounts, payment-mode classification and difference calculation in Bill Search by Amount.
