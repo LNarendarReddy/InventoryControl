@@ -9,6 +9,7 @@ namespace NSRetail.ReportForms.Stock.StockReports
     public partial class ucStockRegister : SearchCriteriaBase
     {
         private readonly string procedureName;
+        private bool UsesGrossProfitLayout => procedureName == "USP_RPT_STOCK_REGISTER_BRANCH_V2";
 
         public ucStockRegister() : this("USP_RPT_STOCK_REGISTER_BRANCH")
         {
@@ -28,7 +29,7 @@ namespace NSRetail.ReportForms.Stock.StockReports
                     new List<string> { "CLOSINGQUANTITY", "RECONCILIATIONQUANTITY" }, false)
             };
 
-            SetFocusControls(cmbBranch, dtpToDate, new Dictionary<string, string>
+            var columnHeaders = new Dictionary<string, string>
             {
                 { "HSNCODE", "HSN Code" },
                 { "GSTCODE", "GST Rate" },
@@ -55,7 +56,37 @@ namespace NSRetail.ReportForms.Stock.StockReports
                 { "CLOSINGQUANTITY", "Closing Quantity (As On Date)" },
                 { "RECONCILIATIONQUANTITY", "Reconciliation Quantity (+/-)" },
                 { "CLOSINGVALUE", "Closing Value (Excl. GST)" }
-            });
+            };
+
+            if (UsesGrossProfitLayout)
+            {
+                columnHeaders["OPENINGVALUE"] = "Opening Value";
+                columnHeaders["PURCHASECOSTVALUE"] = "Purchase Value";
+                columnHeaders["DISPATCHINQUANTITY"] = "Dispatch Quantity";
+                columnHeaders["DISPATCHINVALUE"] = "Dispatch Value";
+                columnHeaders["DISPATCHOUTVALUE"] = "Dispatch Out Value";
+                columnHeaders["BRANCHRETURNVALUE"] = "Branch Return Value";
+                columnHeaders["SALECOSTVALUE"] = "Sale Value";
+                columnHeaders["SALEVALUE"] = "Billed Sales Value";
+                columnHeaders["CUSTOMERRETURNVALUE"] = "Customer Return Value";
+                columnHeaders["SUPPLIERRETURNVALUE"] = "Supplier Return Value";
+                columnHeaders["STOCKADJUSTMENTVALUE"] = "Stock Adjustment Value";
+                columnHeaders["CALCULATEDCLOSINGQUANTITY"] = "Closing Quantity";
+                columnHeaders["CLOSINGVALUE"] = "Closing Value";
+                columnHeaders["NETSALEQUANTITY"] = "Actual Sales Quantity";
+                columnHeaders["NETSALEVALUEWOT"] = "Actual Sales Value";
+                columnHeaders["NETCOSTVALUEWOT"] = "Cost of Actual Sales";
+                columnHeaders["GROSSPROFIT"] = "Gross Profit";
+                columnHeaders["GROSSMARGINPERCENT"] = "Gross Margin %";
+
+                HiddenColumns = new List<string>
+                {
+                    "HSNCODE", "GSTCODE", "DISPATCHOUTQUANTITY", "DISPATCHOUTVALUE"
+                };
+                NonSummableColumns = new List<string> { "GROSSMARGINPERCENT" };
+            }
+
+            SetFocusControls(cmbBranch, dtpToDate, columnHeaders);
         }
 
         public override void ControlBoundCompleted()
@@ -83,13 +114,17 @@ namespace NSRetail.ReportForms.Stock.StockReports
 
         public override object GetData()
         {
-            return GetReportData(procedureName, new Dictionary<string, object>
+            var reportData = GetReportData(procedureName, new Dictionary<string, object>
             {
                 { "FromDate", dtpFromDate.DateTime.Date },
                 { "ToDate", dtpToDate.DateTime.Date },
                 { "BranchID", cmbBranch.EditValue },
                 { "CategoryID", Utility.CategoryID == 13 ? string.Empty : Utility.CategoryID.ToString() }
             });
+            if (UsesGrossProfitLayout && reportData is DataTable table && table.Columns.Contains("PURCHASEVALUE"))
+                table.Columns.Remove("PURCHASEVALUE");
+
+            return reportData;
         }
     }
 }

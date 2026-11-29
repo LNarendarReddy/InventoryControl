@@ -315,8 +315,6 @@ namespace NSRetail.ReportForms
                 column.Visible = !column.FieldName.EndsWith("ID")
                     && (searchCriteria.HiddenColumns == null || !searchCriteria.HiddenColumns.Contains(column.FieldName));
 
-                if (!column.Visible) continue;
-
                 // first set the generic headers if available
                 if (searchCriteria.GenericColumnHeaders != null && searchCriteria.GenericColumnHeaders.ContainsKey(column.FieldName))
                     column.Caption = searchCriteria.GenericColumnHeaders[column.FieldName];
@@ -325,7 +323,10 @@ namespace NSRetail.ReportForms
                 if (searchCriteria.SpecificColumnHeaders != null && searchCriteria.SpecificColumnHeaders.ContainsKey(column.FieldName))
                     column.Caption = searchCriteria.SpecificColumnHeaders[column.FieldName];
 
-                if (column.Summary.Count == 0 && SummableTypes.Contains(column.ColumnType))
+                if (!column.Visible) continue;
+
+                if (column.Summary.Count == 0 && SummableTypes.Contains(column.ColumnType)
+                    && (searchCriteria.NonSummableColumns == null || !searchCriteria.NonSummableColumns.Contains(column.FieldName)))
                 {
                     GridColumnSummaryItem siTotal = new GridColumnSummaryItem
                     {

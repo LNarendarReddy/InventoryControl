@@ -182,6 +182,7 @@ namespace NSRetail
         public IEnumerable<string> EditableColumns { get; protected set; }
 
         public IEnumerable<string> HiddenColumns { get; protected set; }
+        public IEnumerable<string> NonSummableColumns { get; protected set; }
 
         public IEnumerable<string> ButtonColumns { get; protected set; }
         
