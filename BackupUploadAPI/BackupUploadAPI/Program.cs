@@ -1,11 +1,7 @@
 ﻿using System;
-using System.Collections.Generic;
 using System.Configuration;
 using System.IO;
 using System.Linq;
-using System.Runtime.CompilerServices;
-using System.Text;
-using System.Threading.Tasks;
 
 namespace BackupUploadAPI
 {
@@ -19,14 +15,15 @@ namespace BackupUploadAPI
                 Console.WriteLine("Input Argument is null");
                 return;
             }
-            string InputFile = 
+            //string InputFile = @"C:\Users\saina\Downloads\NSRetail_backup_2026_11_27_230127_5691970_saiTest.bak";
+            string InputFile =
                 new DirectoryInfo(ConfigurationManager.AppSettings[$"{backuptype}Source"]).GetFiles().OrderByDescending
                 (o => o.LastWriteTime).FirstOrDefault().FullName;
             Console.WriteLine($"Input File : {InputFile}");
 
             try
             {
-                DropboxRepository.Upload(InputFile, ConfigurationManager.AppSettings[$"{backuptype}Target"]).Wait();
+                DropboxFastRepository.Upload(InputFile, ConfigurationManager.AppSettings[$"{backuptype}Target"]).Wait();
             }
             catch (Exception ex)
             { 
