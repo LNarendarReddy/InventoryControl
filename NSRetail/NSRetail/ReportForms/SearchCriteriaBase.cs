@@ -318,7 +318,7 @@ namespace NSRetail
             lastControl = last;
             specificColumnHeaders = columnHeaders;
         }
-        
+
         public void BindBranch(Control cntrl)
         {            
             MasterRepository masterRepo = new MasterRepository();

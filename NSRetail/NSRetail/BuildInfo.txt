@@ -1,4 +1,8 @@
-﻿v4.2.6
+﻿v4.2.7
+-- Added an Old/New selector within Stock As on Date and Stock Register for Branch, Warehouse, and Damage & Wastage. New is selected by default.
+-- Added Warehouse and Damage & Wastage Stock Register reports, with an option to compare balances against the legacy stock calculation.
+
+v4.2.6
 -- Updated New Stock Register (Branch) to follow the client's format. It shows opening balance, stock movements with quantities and average-cost values, and closing balance in that order.
 
 v4.2.5

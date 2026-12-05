@@ -18,21 +18,27 @@ namespace NSRetail.ReportForms.Stock.StockReports
 
         private readonly StockAsOnDateReportType reportType;
         private readonly string procedureName;
+        private readonly string newProcedureName;
+        private string procedureForRun;
 
-        public ucStockAsOnDate() : this("USP_RPT_STOCK_ASOFDATE_WH", StockAsOnDateReportType.Warehouse)
+        public ucStockAsOnDate() : this("USP_RPT_STOCK_ASOFDATE_WH", StockAsOnDateReportType.Warehouse, "USP_RPT_STOCK_ASOFDATE_WH_V2")
         {
         }
 
-        public ucStockAsOnDate(string procedureName, string reportType)
-            : this(procedureName, (StockAsOnDateReportType)Enum.Parse(typeof(StockAsOnDateReportType), reportType))
+        public ucStockAsOnDate(string procedureName, string reportType, string newProcedureName = null)
+            : this(procedureName, (StockAsOnDateReportType)Enum.Parse(typeof(StockAsOnDateReportType), reportType), newProcedureName)
         {
         }
 
-        private ucStockAsOnDate(string procedureName, StockAsOnDateReportType reportType)
+        private ucStockAsOnDate(string procedureName, StockAsOnDateReportType reportType, string newProcedureName = null)
         {
             InitializeComponent();
             this.procedureName = procedureName;
             this.reportType = reportType;
+            this.newProcedureName = newProcedureName;
+            procedureForRun = newProcedureName ?? procedureName;
+            if (newProcedureName == null)
+                layoutReportVersion.Visibility = DevExpress.XtraLayout.Utils.LayoutVisibility.Never;
 
             Dictionary<string, string> columnHeaders = new Dictionary<string, string>
             {
@@ -93,6 +99,13 @@ namespace NSRetail.ReportForms.Stock.StockReports
             };
         }
 
+        public override bool ValidateMandatoryFields()
+        {
+            if (!base.ValidateMandatoryFields()) return false;
+            procedureForRun = newProcedureName != null && Equals(rgReportVersion.EditValue, "New") ? newProcedureName : procedureName;
+            return true;
+        }
+
         public override object GetData()
         {
             int rowhandle = searchLookUpEdit1View.LocateByValue("ITEMCODEID", cmbItemCode.EditValue);
@@ -105,7 +118,7 @@ namespace NSRetail.ReportForms.Stock.StockReports
                 { "ITEMID", itemID },
                 { "CategoryID", cmbCategory.EditValue },
             };
-            return GetReportData(procedureName, parameters);
+            return GetReportData(procedureForRun, parameters);
         }
 
         public override void ControlBoundCompleted()

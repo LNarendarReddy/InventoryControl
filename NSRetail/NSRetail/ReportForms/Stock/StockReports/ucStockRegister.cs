@@ -8,27 +8,33 @@ namespace NSRetail.ReportForms.Stock.StockReports
 {
     public partial class ucStockRegister : SearchCriteriaBase
     {
-        private readonly string procedureName;
-        private bool UsesGrossProfitLayout => procedureName == "USP_RPT_STOCK_REGISTER_BRANCH_V2";
+        private readonly char reportType;
+        private bool useNewForRun = true;
+        private bool UsesGrossProfitLayout => reportType != 'B' || useNewForRun;
 
-        public ucStockRegister() : this("USP_RPT_STOCK_REGISTER_BRANCH")
+        public ucStockRegister() : this('B')
         {
         }
 
-        public ucStockRegister(string procedureName)
+        public ucStockRegister(char reportType)
         {
-            this.procedureName = procedureName;
+            this.reportType = reportType;
             InitializeComponent();
 
             dtpFromDate.DateTime = DateTime.Today.AddDays(-7);
             dtpToDate.DateTime = DateTime.Today;
-            MandatoryFields = new List<BaseEdit> { cmbBranch, dtpFromDate, dtpToDate, cmbBranch };
+            MandatoryFields = new List<BaseEdit> { cmbBranch, dtpFromDate, dtpToDate };
             IncludeSettingsCollection = new List<IncludeSettings>
             {
                 new IncludeSettings("Closing Stock As On Date and Reconciliation", "IncludeClosingSnapshot",
                     new List<string> { "CLOSINGQUANTITY", "RECONCILIATIONQUANTITY" }, false)
             };
 
+            ApplyReportLayout();
+        }
+
+        private void ApplyReportLayout()
+        {
             var columnHeaders = new Dictionary<string, string>
             {
                 { "HSNCODE", "HSN Code" },
@@ -58,6 +64,8 @@ namespace NSRetail.ReportForms.Stock.StockReports
                 { "CLOSINGVALUE", "Closing Value (Excl. GST)" }
             };
 
+            HiddenColumns = null;
+            NonSummableColumns = null;
             if (UsesGrossProfitLayout)
             {
                 columnHeaders["OPENINGVALUE"] = "Opening Value";
@@ -79,10 +87,19 @@ namespace NSRetail.ReportForms.Stock.StockReports
                 columnHeaders["GROSSPROFIT"] = "Gross Profit";
                 columnHeaders["GROSSMARGINPERCENT"] = "Gross Margin %";
 
-                HiddenColumns = new List<string>
+                var hidden = new List<string> { "HSNCODE", "GSTCODE" };
+                if (reportType == 'B')
                 {
-                    "HSNCODE", "GSTCODE", "DISPATCHOUTQUANTITY", "DISPATCHOUTVALUE"
-                };
+                    hidden.AddRange(new[] { "DISPATCHOUTQUANTITY", "DISPATCHOUTVALUE" });
+                }
+                else
+                {
+                    columnHeaders["DISPATCHINQUANTITY"] = "Dispatch In Quantity";
+                    columnHeaders["DISPATCHINVALUE"] = "Dispatch In Value";
+                    columnHeaders["BRANCHRETURNQUANTITY"] = "Branch Return In Quantity";
+                    columnHeaders["BRANCHRETURNVALUE"] = "Branch Return In Value";
+                }
+                HiddenColumns = hidden;
                 NonSummableColumns = new List<string> { "GROSSMARGINPERCENT" };
             }
 
@@ -93,7 +110,9 @@ namespace NSRetail.ReportForms.Stock.StockReports
         {
             DataView branches = new DataView(Utility.GetBranchList())
             {
-                RowFilter = "ISWAREHOUSE = false AND BRANCHID NOT IN (45, 91, 92, 97, 100, 103)"
+                RowFilter = reportType == 'W' ? "BRANCHID = 45"
+                    : reportType == 'D' ? "BRANCHID = 100"
+                    : "ISWAREHOUSE = false AND BRANCHID NOT IN (45, 91, 92, 97, 100, 103)"
             };
             cmbBranch.Properties.DataSource = branches.ToTable();
             cmbBranch.Properties.ValueMember = "BRANCHID";
@@ -104,7 +123,12 @@ namespace NSRetail.ReportForms.Stock.StockReports
         public override bool ValidateMandatoryFields()
         {
             if (!base.ValidateMandatoryFields()) return false;
-            if (dtpFromDate.DateTime.Date <= dtpToDate.DateTime.Date) return true;
+            if (dtpFromDate.DateTime.Date <= dtpToDate.DateTime.Date)
+            {
+                useNewForRun = Equals(rgReportVersion.EditValue, "New");
+                ApplyReportLayout();
+                return true;
+            }
 
             XtraMessageBox.Show("From Date must be on or before To Date.", "Stock Register",
                 MessageBoxButtons.OK, MessageBoxIcon.Warning);
@@ -114,13 +138,27 @@ namespace NSRetail.ReportForms.Stock.StockReports
 
         public override object GetData()
         {
-            var reportData = GetReportData(procedureName, new Dictionary<string, object>
+            var parameters = new Dictionary<string, object>
             {
                 { "FromDate", dtpFromDate.DateTime.Date },
                 { "ToDate", dtpToDate.DateTime.Date },
-                { "BranchID", cmbBranch.EditValue },
                 { "CategoryID", Utility.CategoryID == 13 ? string.Empty : Utility.CategoryID.ToString() }
-            });
+            };
+
+            string procedureName;
+            if (reportType == 'B')
+            {
+                procedureName = useNewForRun ? "USP_RPT_STOCK_REGISTER_BRANCH_V2" : "USP_RPT_STOCK_REGISTER_BRANCH";
+                parameters["BranchID"] = cmbBranch.EditValue;
+            }
+            else
+            {
+                procedureName = "USP_RPT_STOCK_REGISTER_LOCATION";
+                parameters["ReportType"] = reportType.ToString();
+                parameters["UseLegacySnapshot"] = !useNewForRun;
+            }
+
+            var reportData = GetReportData(procedureName, parameters);
             if (UsesGrossProfitLayout && reportData is DataTable table && table.Columns.Contains("PURCHASEVALUE"))
                 table.Columns.Remove("PURCHASEVALUE");
 
