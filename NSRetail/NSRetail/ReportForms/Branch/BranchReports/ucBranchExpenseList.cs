@@ -37,6 +37,7 @@ namespace NSRetail.ReportForms.Branch.BranchReports
                 { "Delete", "2CA0BFD7-6A3D-4E7C-9A1E-1ADCCEB827F0::Delete" }
             };
 
+
             dtFromDate.EditValue = DateTime.Now.AddDays(-7);
             dtToDate.EditValue = DateTime.Now;
 
@@ -60,8 +61,7 @@ namespace NSRetail.ReportForms.Branch.BranchReports
             switch (buttonText)
             {
                 case "Expense Image":
-                    object image = new POSRepository().GetBranchExpenseImage(drFocusedRow["BRANCHEXPENSEID"]);
-                    new frmImageViewer(image) { Text = "Expense Image" }.ShowDialog();
+                    ShowExpenseImage(drFocusedRow["BRANCHEXPENSEID"], GetExpenseImagePath(drFocusedRow));
                     break;
 
                 case "Edit":
@@ -73,7 +73,8 @@ namespace NSRetail.ReportForms.Branch.BranchReports
                         Amount = drFocusedRow["AMOUNT"],
                         BranchID = drFocusedRow["BRANCHID"],
                         CreatedDate = drFocusedRow["CREATEDDATE"],
-                        Branch = drFocusedRow["BRANCHNAME"]
+                        Branch = drFocusedRow["BRANCHNAME"],
+                        ExpenseImagePath = GetExpenseImagePath(drFocusedRow)
                     };
 
                     new frmBranchExpense(branchExpense).ShowDialog();
@@ -106,6 +107,20 @@ namespace NSRetail.ReportForms.Branch.BranchReports
                         XtraMessageBox.Show("Refresh grid to get updated values", "Refresh", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     break;
             }
+        }
+
+        private static object GetExpenseImagePath(DataRow drFocusedRow)
+        {
+            if (!drFocusedRow.Table.Columns.Contains("EXPENSEIMAGEPATH")) return null;
+            object value = drFocusedRow["EXPENSEIMAGEPATH"];
+            return value == DBNull.Value ? null : value;
+        }
+
+        private void ShowExpenseImage(object branchExpenseID, object expenseImagePath)
+        {
+            // GetExpenseImage shows the wait form and reports its own errors
+            object image = frmBranchExpense.GetExpenseImage(branchExpenseID, expenseImagePath);
+            new frmImageViewer(image) { Text = "Expense Image" }.ShowDialog();
         }
     }
 }

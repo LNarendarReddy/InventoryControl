@@ -329,7 +329,8 @@ namespace DataAccess
                     cmd.Parameters.AddWithValue("@BranchID", branchExpense.BranchID);
                     cmd.Parameters.AddWithValue("@Description", branchExpense.Description);
                     cmd.Parameters.AddWithValue("@Amount", branchExpense.Amount);
-                    cmd.Parameters.AddWithValue("@BillImage", branchExpense.BillImage);
+                    cmd.Parameters.Add("@ExpenseImagePath", SqlDbType.VarChar, 500).Value =
+                        string.IsNullOrWhiteSpace(Convert.ToString(branchExpense.ExpenseImagePath)) ? DBNull.Value : branchExpense.ExpenseImagePath;
                     cmd.Parameters.AddWithValue("@UserID", branchExpense.UserID);
                     cmd.Parameters.AddWithValue("@CreatedDate", branchExpense.CreatedDate);
                     object procValue = cmd.ExecuteScalar();
