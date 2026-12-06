@@ -25,7 +25,8 @@ namespace NSRetailPOS.Data
                     cmd.Parameters.AddWithValue("@BranchID", Utility.branchInfo.BranchID);
                     cmd.Parameters.AddWithValue("@Description", branchExpense.Description);
                     cmd.Parameters.AddWithValue("@Amount", branchExpense.Amount);
-                    cmd.Parameters.AddWithValue("@BillImage", branchExpense.BillImage);
+                    cmd.Parameters.Add("@ExpenseImagePath", SqlDbType.VarChar, 500).Value =
+                        string.IsNullOrWhiteSpace(Convert.ToString(branchExpense.ExpenseImagePath)) ? DBNull.Value : branchExpense.ExpenseImagePath;
                     cmd.Parameters.AddWithValue("@UserID", Utility.loginInfo.UserID);
                     object procValue = cmd.ExecuteScalar();
 

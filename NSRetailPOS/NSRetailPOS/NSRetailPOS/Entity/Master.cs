@@ -151,6 +151,9 @@ namespace NSRetailPOS.Entity
         public object Amount { get;set; }
 
         public object BillImage { get; set; }
+
+        /// <summary>Dropbox path relative to /NSRetail/Backups/Expense_Images, e.g. 2026/12/12_{guid}</summary>
+        public object ExpenseImagePath { get; set; }
     }
 
     public class Liquidation : EntityBase

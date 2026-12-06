@@ -2,8 +2,10 @@
 using DevExpress.XtraGrid;
 using DevExpress.XtraGrid.Columns;
 using DevExpress.XtraGrid.Views.Grid;
+using DevExpress.XtraSplashScreen;
 using NSRetailPOS.Data;
 using NSRetailPOS.Entity;
+using NSRetailPOS.UI;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -49,6 +51,7 @@ namespace NSRetailPOS.Operations.Branch
                 , BranchExpenseTypeID = gvExpenses.GetFocusedRowCellValue("BRANCHEXPENSETYPEID")
                 , Amount = gvExpenses.GetFocusedRowCellValue("AMOUNT")
                 , CreatedDate = gvExpenses.GetFocusedRowCellValue("CREATEDDATE")
+                , ExpenseImagePath = gvExpenses.GetFocusedRowCellValue("EXPENSEIMAGEPATH")
             };
 
             if(((DateTime)branchExpense.CreatedDate).Date != DateTime.Today)
@@ -126,7 +129,12 @@ namespace NSRetailPOS.Operations.Branch
 
         private void btnViewImage_ButtonClick(object sender, DevExpress.XtraEditors.Controls.ButtonPressedEventArgs e)
         {
-            new frmImageViewer(new OperationsRepository().GetBranchExpenseImage(gvExpenses.GetFocusedRowCellValue("BRANCHEXPENSEID"))).ShowDialog();
+            object branchExpenseID = gvExpenses.GetFocusedRowCellValue("BRANCHEXPENSEID");
+            object expenseImagePath = gvExpenses.GetFocusedRowCellValue("EXPENSEIMAGEPATH");
+
+            // GetExpenseImage shows the wait form and reports its own errors
+            object image = frmBranchExpense.GetExpenseImage(branchExpenseID, expenseImagePath);
+            new frmImageViewer(image).ShowDialog();
         }
 
         private void btnPreview_Click(object sender, EventArgs e)
