@@ -130,7 +130,7 @@ namespace NSRetailPOS.Operations.Branch
         private void btnViewImage_ButtonClick(object sender, DevExpress.XtraEditors.Controls.ButtonPressedEventArgs e)
         {
             object branchExpenseID = gvExpenses.GetFocusedRowCellValue("BRANCHEXPENSEID");
-            object expenseImagePath = gvExpenses.GetFocusedRowCellValue("EXPENSEIMAGEPATH");
+            object expenseImagePath = gvExpenses.GetFocusedRowCellValue("ExpenseImagePath");
 
             // GetExpenseImage shows the wait form and reports its own errors
             object image = frmBranchExpense.GetExpenseImage(branchExpenseID, expenseImagePath);
