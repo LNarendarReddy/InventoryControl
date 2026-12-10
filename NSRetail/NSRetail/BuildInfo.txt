@@ -1,4 +1,7 @@
-﻿v4.2.8
+﻿v4.2.9
+-- Bill sequence summary report 
+
+v4.2.8
 -- Branch expense images pushed to cloud instead of database
 
 v4.2.7

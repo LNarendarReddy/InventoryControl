@@ -235,6 +235,12 @@
     <Compile Include="ReportForms\Branch\POSReports\ucCounterPaymentGatewayMappings.Designer.cs">
       <DependentUpon>ucCounterPaymentGatewayMappings.cs</DependentUpon>
     </Compile>
+    <Compile Include="ReportForms\Branch\POSReports\ucBillSeqSummary.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="ReportForms\Branch\POSReports\ucBillSeqSummary.Designer.cs">
+      <DependentUpon>ucBillSeqSummary.cs</DependentUpon>
+    </Compile>
     <Compile Include="ReportForms\Supplier\SupplierReports\ucPickListItems.cs">
       <SubType>UserControl</SubType>
     </Compile>
@@ -1711,6 +1717,9 @@
     </EmbeddedResource>
     <EmbeddedResource Include="ReportForms\Branch\POSReports\ucCRefundSheets.resx">
       <DependentUpon>ucCRefundSheets.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="ReportForms\Branch\POSReports\ucBillSeqSummary.resx">
+      <DependentUpon>ucBillSeqSummary.cs</DependentUpon>
     </EmbeddedResource>
     <EmbeddedResource Include="ReportForms\Stock\frmCountingCategories.resx">
       <DependentUpon>frmCountingCategories.cs</DependentUpon>

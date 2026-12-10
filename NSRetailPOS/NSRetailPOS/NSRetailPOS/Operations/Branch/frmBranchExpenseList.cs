@@ -51,7 +51,7 @@ namespace NSRetailPOS.Operations.Branch
                 , BranchExpenseTypeID = gvExpenses.GetFocusedRowCellValue("BRANCHEXPENSETYPEID")
                 , Amount = gvExpenses.GetFocusedRowCellValue("AMOUNT")
                 , CreatedDate = gvExpenses.GetFocusedRowCellValue("CREATEDDATE")
-                , ExpenseImagePath = gvExpenses.GetFocusedRowCellValue("EXPENSEIMAGEPATH")
+                , ExpenseImagePath = gvExpenses.GetFocusedRowCellValue("ExpenseImagePath")
             };
 
             if(((DateTime)branchExpense.CreatedDate).Date != DateTime.Today)
