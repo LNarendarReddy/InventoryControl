@@ -37,13 +37,11 @@
             this.gridColumn2 = new DevExpress.XtraGrid.Columns.GridColumn();
             this.gridColumn3 = new DevExpress.XtraGrid.Columns.GridColumn();
             this.cmbCategory = new DevExpress.XtraEditors.CheckedComboBoxEdit();
-            this.rgReportVersion = new DevExpress.XtraEditors.RadioGroup();
             this.Root = new DevExpress.XtraLayout.LayoutControlGroup();
             this.layoutControlItem4 = new DevExpress.XtraLayout.LayoutControlItem();
             this.layoutControlItem1 = new DevExpress.XtraLayout.LayoutControlItem();
             this.layoutControlItem2 = new DevExpress.XtraLayout.LayoutControlItem();
             this.layoutControlItem3 = new DevExpress.XtraLayout.LayoutControlItem();
-            this.layoutReportVersion = new DevExpress.XtraLayout.LayoutControlItem();
             ((System.ComponentModel.ISupportInitialize)(this.layoutControl1)).BeginInit();
             this.layoutControl1.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)(this.dtAsOnDate.Properties)).BeginInit();
@@ -52,13 +50,11 @@
             ((System.ComponentModel.ISupportInitialize)(this.cmbItemCode.Properties)).BeginInit();
             ((System.ComponentModel.ISupportInitialize)(this.searchLookUpEdit1View)).BeginInit();
             ((System.ComponentModel.ISupportInitialize)(this.cmbCategory.Properties)).BeginInit();
-            ((System.ComponentModel.ISupportInitialize)(this.rgReportVersion.Properties)).BeginInit();
             ((System.ComponentModel.ISupportInitialize)(this.Root)).BeginInit();
             ((System.ComponentModel.ISupportInitialize)(this.layoutControlItem4)).BeginInit();
             ((System.ComponentModel.ISupportInitialize)(this.layoutControlItem1)).BeginInit();
             ((System.ComponentModel.ISupportInitialize)(this.layoutControlItem2)).BeginInit();
             ((System.ComponentModel.ISupportInitialize)(this.layoutControlItem3)).BeginInit();
-            ((System.ComponentModel.ISupportInitialize)(this.layoutReportVersion)).BeginInit();
             this.SuspendLayout();
             // 
             // layoutControl1
@@ -67,7 +63,6 @@
             this.layoutControl1.Controls.Add(this.cmbBranch);
             this.layoutControl1.Controls.Add(this.cmbItemCode);
             this.layoutControl1.Controls.Add(this.cmbCategory);
-            this.layoutControl1.Controls.Add(this.rgReportVersion);
             this.layoutControl1.Dock = System.Windows.Forms.DockStyle.Fill;
             this.layoutControl1.Location = new System.Drawing.Point(0, 0);
             this.layoutControl1.Margin = new System.Windows.Forms.Padding(0);
@@ -111,7 +106,7 @@
             new DevExpress.XtraEditors.Controls.EditorButton(DevExpress.XtraEditors.Controls.ButtonPredefines.Combo)});
             this.cmbItemCode.Properties.NullText = "";
             this.cmbItemCode.Properties.PopupView = this.searchLookUpEdit1View;
-            this.cmbItemCode.Size = new System.Drawing.Size(155, 22);
+            this.cmbItemCode.Size = new System.Drawing.Size(353, 22);
             this.cmbItemCode.StyleController = this.layoutControl1;
             this.cmbItemCode.TabIndex = 4;
             // 
@@ -160,19 +155,6 @@
             this.cmbCategory.StyleController = this.layoutControl1;
             this.cmbCategory.TabIndex = 1;
             // 
-            // rgReportVersion
-            // 
-            this.rgReportVersion.EditValue = "New";
-            this.rgReportVersion.Location = new System.Drawing.Point(889, 10);
-            this.rgReportVersion.Name = "rgReportVersion";
-            this.rgReportVersion.Properties.Columns = 2;
-            this.rgReportVersion.Properties.Items.AddRange(new DevExpress.XtraEditors.Controls.RadioGroupItem[] {
-            new DevExpress.XtraEditors.Controls.RadioGroupItem("New", "New"),
-            new DevExpress.XtraEditors.Controls.RadioGroupItem("Old", "Old")});
-            this.rgReportVersion.Size = new System.Drawing.Size(116, 24);
-            this.rgReportVersion.StyleController = this.layoutControl1;
-            this.rgReportVersion.TabIndex = 5;
-            // 
             // Root
             // 
             this.Root.EnableIndentsWithoutBorders = DevExpress.Utils.DefaultBoolean.True;
@@ -181,8 +163,7 @@
             this.layoutControlItem4,
             this.layoutControlItem1,
             this.layoutControlItem2,
-            this.layoutControlItem3,
-            this.layoutReportVersion});
+            this.layoutControlItem3});
             this.Root.Name = "Root";
             this.Root.Padding = new DevExpress.XtraLayout.Utils.Padding(5, 5, 5, 5);
             this.Root.Size = new System.Drawing.Size(1015, 44);
@@ -234,21 +215,9 @@
             this.layoutControlItem3.Location = new System.Drawing.Point(570, 0);
             this.layoutControlItem3.Name = "layoutControlItem3";
             this.layoutControlItem3.Padding = new DevExpress.XtraLayout.Utils.Padding(5, 5, 5, 5);
-            this.layoutControlItem3.Size = new System.Drawing.Size(237, 34);
+            this.layoutControlItem3.Size = new System.Drawing.Size(435, 34);
             this.layoutControlItem3.Text = "Item Code";
             this.layoutControlItem3.TextSize = new System.Drawing.Size(60, 15);
-            // 
-            // layoutReportVersion
-            // 
-            this.layoutReportVersion.Control = this.rgReportVersion;
-            this.layoutReportVersion.Location = new System.Drawing.Point(807, 0);
-            this.layoutReportVersion.MinSize = new System.Drawing.Size(170, 32);
-            this.layoutReportVersion.Name = "layoutReportVersion";
-            this.layoutReportVersion.Padding = new DevExpress.XtraLayout.Utils.Padding(5, 5, 5, 5);
-            this.layoutReportVersion.Size = new System.Drawing.Size(198, 34);
-            this.layoutReportVersion.SizeConstraintsType = DevExpress.XtraLayout.SizeConstraintsType.Custom;
-            this.layoutReportVersion.Text = "Version";
-            this.layoutReportVersion.TextSize = new System.Drawing.Size(60, 15);
             // 
             // ucStockAsOnDate
             // 
@@ -266,13 +235,11 @@
             ((System.ComponentModel.ISupportInitialize)(this.cmbItemCode.Properties)).EndInit();
             ((System.ComponentModel.ISupportInitialize)(this.searchLookUpEdit1View)).EndInit();
             ((System.ComponentModel.ISupportInitialize)(this.cmbCategory.Properties)).EndInit();
-            ((System.ComponentModel.ISupportInitialize)(this.rgReportVersion.Properties)).EndInit();
             ((System.ComponentModel.ISupportInitialize)(this.Root)).EndInit();
             ((System.ComponentModel.ISupportInitialize)(this.layoutControlItem4)).EndInit();
             ((System.ComponentModel.ISupportInitialize)(this.layoutControlItem1)).EndInit();
             ((System.ComponentModel.ISupportInitialize)(this.layoutControlItem2)).EndInit();
             ((System.ComponentModel.ISupportInitialize)(this.layoutControlItem3)).EndInit();
-            ((System.ComponentModel.ISupportInitialize)(this.layoutReportVersion)).EndInit();
             this.ResumeLayout(false);
 
         }
@@ -293,7 +260,5 @@
         private DevExpress.XtraLayout.LayoutControlItem layoutControlItem2;
         private DevExpress.XtraLayout.LayoutControlItem layoutControlItem3;
         private DevExpress.XtraEditors.CheckedComboBoxEdit cmbCategory;
-        private DevExpress.XtraEditors.RadioGroup rgReportVersion;
-        private DevExpress.XtraLayout.LayoutControlItem layoutReportVersion;
     }
 }

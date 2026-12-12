@@ -1,4 +1,11 @@
-﻿v4.2.9
+﻿v4.3.0
+-- Added Store Stock Inward under Transaction Reports. It combines direct store purchases and inbound dispatches for selected receiving branches, with optional Source and Document Number columns.
+-- Added a dedicated Store Stock Inward View permission in the role and user access grids.
+-- Added Receiving Branch as an optional column in Purchases. Selecting it groups purchases by receiving branch.
+-- Stock As on Date and Stock Register now open directly in the current version for Branch, Warehouse, and Damage & Wastage.
+-- Added an "All monetary values exclude GST" note beside the Stock Register filters.
+
+v4.2.9
 -- Bill sequence summary report 
 
 v4.2.8

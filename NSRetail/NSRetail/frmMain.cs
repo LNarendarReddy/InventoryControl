@@ -456,12 +456,12 @@ namespace NSRetail
             StockReports.SubCategory.Add(new ReportHolder(warehouseStockAsOnDateAccess)
             {
                 ReportName = "Stock As on Date (WH)",
-                SearchCriteriaControl = new ucStockAsOnDate("USP_RPT_STOCK_ASOFDATE_WH", "Warehouse", "USP_RPT_STOCK_ASOFDATE_WH_V2")
+                SearchCriteriaControl = new ucStockAsOnDate("USP_RPT_STOCK_ASOFDATE_WH_V2", "Warehouse")
             });
             StockReports.SubCategory.Add(new ReportHolder("9F9B27A1-A3F8-4EB8-98E7-EE55B40D0A9C")
             {
                 ReportName = "Stock As on Date (Branch)",
-                SearchCriteriaControl = new ucStockAsOnDate("USP_RPT_STOCK_ASOFDATE_BRANCH", "Branch", "USP_RPT_STOCK_ASOFDATE_BRANCH_V2")
+                SearchCriteriaControl = new ucStockAsOnDate("USP_RPT_STOCK_ASOFDATE_BRANCH_V2", "Branch")
             });
             StockReports.SubCategory.Add(new ReportHolder("C318D840-86D4-4E3A-AC7E-B5F046E3C1B9") { ReportName = "Stock Register (Branch)", SearchCriteriaControl = new ucStockRegister() });
             StockReports.SubCategory.Add(new ReportHolder(warehouseStockAsOnDateAccess) { ReportName = "Stock Register (WH)", SearchCriteriaControl = new ucStockRegister('W') });
@@ -469,7 +469,7 @@ namespace NSRetail
             StockReports.SubCategory.Add(new ReportHolder(damageAndWastageStockAsOnDateAccess)
             {
                 ReportName = "Stock As on Date (D/W)",
-                SearchCriteriaControl = new ucStockAsOnDate("USP_RPT_STOCK_ASOFDATE_DW", "DamageAndWastage", "USP_RPT_STOCK_ASOFDATE_DW_V2")
+                SearchCriteriaControl = new ucStockAsOnDate("USP_RPT_STOCK_ASOFDATE_DW_V2", "DamageAndWastage")
             });
             StockReports.SubCategory.Add(new ReportHolder(damageAndWastageStockAsOnDateAccess) { ReportName = "Stock Register (D/W)", SearchCriteriaControl = new ucStockRegister('D') });
             StockReports.SubCategory.Add(new ReportHolder("D8D70589-B1D1-40DB-AF85-351C4A576774") { ReportName = "Zero Stock", SearchCriteriaControl = new ucZeroStock() });
@@ -479,6 +479,7 @@ namespace NSRetail
             ReportHolder transactionreports = new ReportHolder("24EFE702-B7A6-4723-83C6-509B50D3031E") { ReportName = "Transaction Reports" };
             transactionreports.SubCategory.Add(new ReportHolder("47074E29-6645-49B1-894D-C7F3D17912AA") { ReportName = "Purchases", SearchCriteriaControl = new ucPurchases() });
             transactionreports.SubCategory.Add(new ReportHolder("0A4AA7FA-890B-4887-BE24-01C864AD92E8") { ReportName = "Dispatches", SearchCriteriaControl = new ucBranchTransactions("D") });
+            transactionreports.SubCategory.Add(new ReportHolder("E7913EE7-7518-47EC-97E2-AF5F51303901") { ReportName = "Store Stock Inward", SearchCriteriaControl = new ucBranchTransactions("I") });
             transactionreports.SubCategory.Add(new ReportHolder("209ADE22-1126-4169-8733-4EF32533EC41") { ReportName = "Sales", SearchCriteriaControl = new ucSales() });
             transactionreports.SubCategory.Add(new ReportHolder("4CD45D75-C4DA-4A84-B533-4383D60D4097") { ReportName = "Customer Refunds", SearchCriteriaControl = new ucBranchTransactions("C") });
             transactionreports.SubCategory.Add(new ReportHolder("0E1F8A05-8676-48D6-8B4A-132D2DDAE578") { ReportName = "Branch Refunds", SearchCriteriaControl = new ucBranchTransactions("B") });

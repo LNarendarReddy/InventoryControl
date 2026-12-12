@@ -9,8 +9,6 @@ namespace NSRetail.ReportForms.Stock.StockReports
     public partial class ucStockRegister : SearchCriteriaBase
     {
         private readonly char reportType;
-        private bool useNewForRun = true;
-        private bool UsesGrossProfitLayout => reportType != 'B' || useNewForRun;
 
         public ucStockRegister() : this('B')
         {
@@ -41,67 +39,40 @@ namespace NSRetail.ReportForms.Stock.StockReports
                 { "GSTCODE", "GST Rate" },
                 { "STOCKUNIT", "Stock Unit" },
                 { "OPENINGQUANTITY", "Opening Quantity" },
-                { "OPENINGVALUE", "Opening Value (Excl. GST)" },
+                { "OPENINGVALUE", "Opening Value" },
                 { "PURCHASEQUANTITY", "Purchase Quantity" },
-                { "PURCHASEVALUE", "Purchase Value (Excl. GST)" },
-                { "DISPATCHINQUANTITY", "Dispatch In Quantity" },
-                { "DISPATCHINVALUE", "Dispatch In Value (Excl. GST)" },
+                { "PURCHASECOSTVALUE", "Purchase Value" },
+                { "DISPATCHINQUANTITY", reportType == 'B' ? "Dispatch Quantity" : "Dispatch In Quantity" },
+                { "DISPATCHINVALUE", reportType == 'B' ? "Dispatch Value" : "Dispatch In Value" },
                 { "DISPATCHOUTQUANTITY", "Dispatch Out Quantity" },
-                { "DISPATCHOUTVALUE", "Dispatch Out Value (Excl. GST)" },
+                { "DISPATCHOUTVALUE", "Dispatch Out Value" },
                 { "SALEQUANTITY", "Sale Quantity" },
-                { "SALEVALUE", "Sale Value (Excl. GST)" },
+                { "SALECOSTVALUE", "Sale Value" },
+                { "SALEVALUE", "Billed Sales Value" },
                 { "CUSTOMERRETURNQUANTITY", "Customer Return Quantity" },
-                { "CUSTOMERRETURNVALUE", "Customer Return Value (Excl. GST)" },
-                { "BRANCHRETURNQUANTITY", "Branch Return Quantity" },
-                { "BRANCHRETURNVALUE", "Branch Return Value (Excl. GST)" },
+                { "CUSTOMERRETURNVALUE", "Customer Return Value" },
+                { "BRANCHRETURNQUANTITY", reportType == 'B' ? "Branch Return Quantity" : "Branch Return In Quantity" },
+                { "BRANCHRETURNVALUE", reportType == 'B' ? "Branch Return Value" : "Branch Return In Value" },
                 { "SUPPLIERRETURNQUANTITY", "Supplier Return Quantity" },
-                { "SUPPLIERRETURNVALUE", "Supplier Return Value (Excl. GST)" },
+                { "SUPPLIERRETURNVALUE", "Supplier Return Value" },
                 { "STOCKADJUSTMENTQUANTITY", "Stock Adjustment Quantity" },
-                { "STOCKADJUSTMENTVALUE", "Stock Adjustment Value (Excl. GST)" },
-                { "CALCULATEDCLOSINGQUANTITY", "Calculated Closing Quantity" },
+                { "STOCKADJUSTMENTVALUE", "Stock Adjustment Value" },
+                { "CALCULATEDCLOSINGQUANTITY", "Closing Quantity" },
                 { "CLOSINGQUANTITY", "Closing Quantity (As On Date)" },
                 { "RECONCILIATIONQUANTITY", "Reconciliation Quantity (+/-)" },
-                { "CLOSINGVALUE", "Closing Value (Excl. GST)" }
+                { "CLOSINGVALUE", "Closing Value" },
+                { "NETSALEQUANTITY", "Actual Sales Quantity" },
+                { "NETSALEVALUEWOT", "Actual Sales Value" },
+                { "NETCOSTVALUEWOT", "Cost of Actual Sales" },
+                { "GROSSPROFIT", "Gross Profit" },
+                { "GROSSMARGINPERCENT", "Gross Margin %" }
             };
 
-            HiddenColumns = null;
-            NonSummableColumns = null;
-            if (UsesGrossProfitLayout)
-            {
-                columnHeaders["OPENINGVALUE"] = "Opening Value";
-                columnHeaders["PURCHASECOSTVALUE"] = "Purchase Value";
-                columnHeaders["DISPATCHINQUANTITY"] = "Dispatch Quantity";
-                columnHeaders["DISPATCHINVALUE"] = "Dispatch Value";
-                columnHeaders["DISPATCHOUTVALUE"] = "Dispatch Out Value";
-                columnHeaders["BRANCHRETURNVALUE"] = "Branch Return Value";
-                columnHeaders["SALECOSTVALUE"] = "Sale Value";
-                columnHeaders["SALEVALUE"] = "Billed Sales Value";
-                columnHeaders["CUSTOMERRETURNVALUE"] = "Customer Return Value";
-                columnHeaders["SUPPLIERRETURNVALUE"] = "Supplier Return Value";
-                columnHeaders["STOCKADJUSTMENTVALUE"] = "Stock Adjustment Value";
-                columnHeaders["CALCULATEDCLOSINGQUANTITY"] = "Closing Quantity";
-                columnHeaders["CLOSINGVALUE"] = "Closing Value";
-                columnHeaders["NETSALEQUANTITY"] = "Actual Sales Quantity";
-                columnHeaders["NETSALEVALUEWOT"] = "Actual Sales Value";
-                columnHeaders["NETCOSTVALUEWOT"] = "Cost of Actual Sales";
-                columnHeaders["GROSSPROFIT"] = "Gross Profit";
-                columnHeaders["GROSSMARGINPERCENT"] = "Gross Margin %";
-
-                var hidden = new List<string> { "HSNCODE", "GSTCODE" };
-                if (reportType == 'B')
-                {
-                    hidden.AddRange(new[] { "DISPATCHOUTQUANTITY", "DISPATCHOUTVALUE" });
-                }
-                else
-                {
-                    columnHeaders["DISPATCHINQUANTITY"] = "Dispatch In Quantity";
-                    columnHeaders["DISPATCHINVALUE"] = "Dispatch In Value";
-                    columnHeaders["BRANCHRETURNQUANTITY"] = "Branch Return In Quantity";
-                    columnHeaders["BRANCHRETURNVALUE"] = "Branch Return In Value";
-                }
-                HiddenColumns = hidden;
-                NonSummableColumns = new List<string> { "GROSSMARGINPERCENT" };
-            }
+            var hidden = new List<string> { "HSNCODE", "GSTCODE" };
+            if (reportType == 'B')
+                hidden.AddRange(new[] { "DISPATCHOUTQUANTITY", "DISPATCHOUTVALUE" });
+            HiddenColumns = hidden;
+            NonSummableColumns = new List<string> { "GROSSMARGINPERCENT" };
 
             SetFocusControls(cmbBranch, dtpToDate, columnHeaders);
         }
@@ -124,11 +95,7 @@ namespace NSRetail.ReportForms.Stock.StockReports
         {
             if (!base.ValidateMandatoryFields()) return false;
             if (dtpFromDate.DateTime.Date <= dtpToDate.DateTime.Date)
-            {
-                useNewForRun = Equals(rgReportVersion.EditValue, "New");
-                ApplyReportLayout();
                 return true;
-            }
 
             XtraMessageBox.Show("From Date must be on or before To Date.", "Stock Register",
                 MessageBoxButtons.OK, MessageBoxIcon.Warning);
@@ -148,18 +115,18 @@ namespace NSRetail.ReportForms.Stock.StockReports
             string procedureName;
             if (reportType == 'B')
             {
-                procedureName = useNewForRun ? "USP_RPT_STOCK_REGISTER_BRANCH_V2" : "USP_RPT_STOCK_REGISTER_BRANCH";
+                procedureName = "USP_RPT_STOCK_REGISTER_BRANCH_V2";
                 parameters["BranchID"] = cmbBranch.EditValue;
             }
             else
             {
                 procedureName = "USP_RPT_STOCK_REGISTER_LOCATION";
                 parameters["ReportType"] = reportType.ToString();
-                parameters["UseLegacySnapshot"] = !useNewForRun;
+                parameters["UseLegacySnapshot"] = false;
             }
 
             var reportData = GetReportData(procedureName, parameters);
-            if (UsesGrossProfitLayout && reportData is DataTable table && table.Columns.Contains("PURCHASEVALUE"))
+            if (reportData is DataTable table && table.Columns.Contains("PURCHASEVALUE"))
                 table.Columns.Remove("PURCHASEVALUE");
 
             return reportData;

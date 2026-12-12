@@ -13,11 +13,18 @@ namespace NSRetail.ReportForms.Stock.TransactionReports
             { "D","USP_RPT_DISPATCH"}
             ,{ "B","USP_RPT_STORE_BREFUND_REGISTER"}
             ,{ "C","USP_RPT_CREFUND"}
+            ,{ "I","USP_RPT_STORE_STOCK_INWARD"}
         };
         public ucBranchTransactions(string _ReportType)
         {
             ReportType = _ReportType;
             InitializeComponent();
+            if (ReportType == "I")
+            {
+                ConfigureStoreStockInward();
+                return;
+            }
+
             Dictionary<string, string> specificColumnHeaders = new Dictionary<string, string>()
             {
                 { "COSTPRICEWOT", "Cost Price WOT" },
@@ -89,6 +96,63 @@ namespace NSRetail.ReportForms.Stock.TransactionReports
                     break;
             }
         }
+
+        private void ConfigureStoreStockInward()
+        {
+            var headers = new Dictionary<string, string>
+            {
+                { "PERIODOCITY", "Period" },
+                { "RECEIVINGBRANCH", "Receiving Branch" },
+                { "MOVEMENTTYPE", "Movement Type" },
+                { "SOURCE", "Source" },
+                { "DOCUMENTNUMBER", "Document Number" },
+                { "COSTPRICEWOT", "Cost Price WOT" },
+                { "COSTPRICEWT", "Cost Price WT" },
+                { "COSTPRICETAX", "Tax" },
+                { "TOTALCOSTWOT", "Total Cost Without Tax" },
+                { "TOTALCOSTWT", "Total Cost With Tax" },
+                { "TOTALTAX", "Total Tax" },
+                { "DISCOUNTFLAT", "Discount Flat" },
+                { "DISCOUNTPERCENTAGE", "Discount %" },
+                { "SCHEMEFLAT", "Scheme Flat" },
+                { "SCHEMEPERCENTAGE", "Scheme %" },
+                { "TRAYNUMBER", "Tray #" }
+            };
+
+            IncludeSettingsCollection = new List<IncludeSettings>
+            {
+                new IncludeSettings("Date", "IncludeDate", new List<string> { "PERIODOCITY" }, true),
+                new IncludeSettings("Item details", "IncludeItem", new List<string>
+                    { "SKUCODE", "ITEMNAME", "ITEMCODE", "MRP", "COSTPRICEWOT", "COSTPRICEWT", "COSTPRICETAX", "QUANTITY" }),
+                new IncludeSettings("Source", "IncludeSource", new List<string> { "SOURCE" }),
+                new IncludeSettings("Document Number", "IncludeDocumentNumber", new List<string> { "DOCUMENTNUMBER" }),
+                new IncludeSettings("Category", "IncludeCategory", new List<string> { "CATEGORYNAME" }),
+                new IncludeSettings("Subcategory", "IncludeSubCategory", new List<string> { "SUBCATEGORYNAME" }),
+                new IncludeSettings("Tax wise", "IncludeTax", new List<string> { "GSTCODE" }),
+                new IncludeSettings("Discount & scheme details", "IncludeDiscount", new List<string>
+                    { "DISCOUNTFLAT", "DISCOUNTPERCENTAGE", "SCHEMEFLAT", "SCHEMEPERCENTAGE" }),
+                new IncludeSettings("Brand", "IncludeBrand", new List<string> { "BRANDNAME" }),
+                new IncludeSettings("Manufacturer", "IncludeManufacturer", new List<string> { "MANUFACTURERNAME" }),
+                new IncludeSettings("Tray Number", "IncludeTrayNumber", new List<string> { "TRAYNUMBER" })
+            };
+
+            MandatoryFields = new List<DevExpress.XtraEditors.BaseEdit>
+                { cmbBranch, dtpFromDate, dtpToDate, cmbPeriodicity, cmbCategory };
+            SetFocusControls(cmbPeriodicity, cmbItemCode, headers);
+        }
+
+        public override void ControlBoundCompleted()
+        {
+            if (ReportType != "I") return;
+
+            var stores = new DataView(Utility.GetBranchList())
+            {
+                RowFilter = "ISWAREHOUSE = false AND BRANCHID NOT IN (45, " + string.Join(", ", excludedBranches) + ")"
+            };
+            cmbBranch.Properties.DataSource = stores.ToTable();
+            cmbBranch.CheckAll();
+        }
+
         private void ucDispatches_Load(object sender, EventArgs e)
         {
             dtpFromDate.EditValue = DateTime.Now.AddDays(-7);
@@ -99,13 +163,14 @@ namespace NSRetail.ReportForms.Stock.TransactionReports
         public override object GetData()
         {
             int rowhandle = searchLookUpEdit1View.LocateByValue("ITEMCODEID", cmbItemCode.EditValue);
+            object itemId = searchLookUpEdit1View.GetRowCellValue(rowhandle, "ITEMID");
             Dictionary<string, object> parameters = new Dictionary<string, object>
             {
                 { "BranchID", cmbBranch.EditValue }
                 , { "FromDate", dtpFromDate.EditValue }
                 , { "ToDate", dtpToDate.EditValue }
                 , { "Periodicity", cmbPeriodicity.EditValue }
-                , { "ITEMID", searchLookUpEdit1View.GetRowCellValue(rowhandle, "ITEMID")}
+                , { "ITEMID", ReportType == "I" && itemId == null ? 0 : itemId }
                 , { "CategoryID", cmbCategory.EditValue }
             };
 

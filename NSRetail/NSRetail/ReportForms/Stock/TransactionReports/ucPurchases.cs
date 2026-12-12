@@ -27,7 +27,8 @@ namespace NSRetail.ReportForms.Stock.TransactionReports
                 { "SCHEMEPERCENTAGE", "Scheme %" },
                 { "BRANDNAME", "Brand" },
                 { "MANUFACTURERNAME", "Manufacturer" },
-                { "GSTIN", "Supplier GSTIN" }
+                { "GSTIN", "Supplier GSTIN" },
+                { "RECEIVINGBRANCH", "Receiving Branch" }
             };
 
             IncludeSettingsCollection = new List<IncludeSettings>()
@@ -41,6 +42,7 @@ namespace NSRetail.ReportForms.Stock.TransactionReports
                 , new IncludeSettings("Discount & scheme details", "IncludeDiscount", new List<string> { "DISCOUNTFLAT", "DISCOUNTPERCENTAGE", "SCHEMEFLAT", "SCHEMEPERCENTAGE" })
                 , new IncludeSettings("Brand", "IncludeBrand", new List<string>{ "BRANDNAME" })
                 , new IncludeSettings("SubManufacturer", "IncludeManufacturer", new List<string>{ "MANUFACTURERNAME" })
+                , new IncludeSettings("Receiving Branch", "IncludeReceivingBranch", new List<string>{ "RECEIVINGBRANCH" }, false)
             };
 
             SetFocusControls(cmbPeriodicity, cmbItemCode, specificColumnHeaders);

@@ -36,8 +36,7 @@ namespace NSRetail.ReportForms.Stock.StockReports
             this.layoutControlItem2 = new DevExpress.XtraLayout.LayoutControlItem();
             this.layoutControlItem1 = new DevExpress.XtraLayout.LayoutControlItem();
             this.layoutControlItem5 = new DevExpress.XtraLayout.LayoutControlItem();
-            this.rgReportVersion = new DevExpress.XtraEditors.RadioGroup();
-            this.layoutReportVersion = new DevExpress.XtraLayout.LayoutControlItem();
+            this.gstNote = new DevExpress.XtraLayout.SimpleLabelItem();
             ((System.ComponentModel.ISupportInitialize)(this.layoutControl1)).BeginInit();
             this.layoutControl1.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)(this.cmbBranch.Properties)).BeginInit();
@@ -49,8 +48,7 @@ namespace NSRetail.ReportForms.Stock.StockReports
             ((System.ComponentModel.ISupportInitialize)(this.layoutControlItem2)).BeginInit();
             ((System.ComponentModel.ISupportInitialize)(this.layoutControlItem1)).BeginInit();
             ((System.ComponentModel.ISupportInitialize)(this.layoutControlItem5)).BeginInit();
-            ((System.ComponentModel.ISupportInitialize)(this.rgReportVersion.Properties)).BeginInit();
-            ((System.ComponentModel.ISupportInitialize)(this.layoutReportVersion)).BeginInit();
+            ((System.ComponentModel.ISupportInitialize)(this.gstNote)).BeginInit();
             this.SuspendLayout();
             // 
             // layoutControl1
@@ -58,7 +56,6 @@ namespace NSRetail.ReportForms.Stock.StockReports
             this.layoutControl1.Controls.Add(this.cmbBranch);
             this.layoutControl1.Controls.Add(this.dtpFromDate);
             this.layoutControl1.Controls.Add(this.dtpToDate);
-            this.layoutControl1.Controls.Add(this.rgReportVersion);
             this.layoutControl1.Dock = System.Windows.Forms.DockStyle.Fill;
             this.layoutControl1.Location = new System.Drawing.Point(0, 0);
             this.layoutControl1.Name = "layoutControl1";
@@ -104,7 +101,7 @@ namespace NSRetail.ReportForms.Stock.StockReports
             new DevExpress.XtraEditors.Controls.EditorButton(DevExpress.XtraEditors.Controls.ButtonPredefines.Combo)});
             this.dtpToDate.Properties.CalendarTimeProperties.Buttons.AddRange(new DevExpress.XtraEditors.Controls.EditorButton[] {
             new DevExpress.XtraEditors.Controls.EditorButton(DevExpress.XtraEditors.Controls.ButtonPredefines.Combo)});
-            this.dtpToDate.Size = new System.Drawing.Size(123, 22);
+            this.dtpToDate.Size = new System.Drawing.Size(98, 22);
             this.dtpToDate.StyleController = this.layoutControl1;
             this.dtpToDate.TabIndex = 3;
             // 
@@ -116,7 +113,7 @@ namespace NSRetail.ReportForms.Stock.StockReports
             this.layoutControlItem2,
             this.layoutControlItem1,
             this.layoutControlItem5,
-            this.layoutReportVersion});
+            this.gstNote});
             this.Root.Name = "Root";
             this.Root.Padding = new DevExpress.XtraLayout.Utils.Padding(5, 5, 5, 5);
             this.Root.Size = new System.Drawing.Size(970, 45);
@@ -154,34 +151,19 @@ namespace NSRetail.ReportForms.Stock.StockReports
             this.layoutControlItem5.Location = new System.Drawing.Point(571, 0);
             this.layoutControlItem5.Name = "layoutControlItem5";
             this.layoutControlItem5.Padding = new DevExpress.XtraLayout.Utils.Padding(6, 6, 6, 6);
-            this.layoutControlItem5.Size = new System.Drawing.Size(205, 35);
+            this.layoutControlItem5.Size = new System.Drawing.Size(180, 35);
             this.layoutControlItem5.Text = "To Date";
             this.layoutControlItem5.TextSize = new System.Drawing.Size(58, 15);
             //
-            // rgReportVersion
+            // gstNote
             //
-            this.rgReportVersion.EditValue = "New";
-            this.rgReportVersion.Location = new System.Drawing.Point(857, 11);
-            this.rgReportVersion.Name = "rgReportVersion";
-            this.rgReportVersion.Properties.Columns = 2;
-            this.rgReportVersion.Properties.Items.AddRange(new DevExpress.XtraEditors.Controls.RadioGroupItem[] {
-            new DevExpress.XtraEditors.Controls.RadioGroupItem("New", "New"),
-            new DevExpress.XtraEditors.Controls.RadioGroupItem("Old", "Old")});
-            this.rgReportVersion.Size = new System.Drawing.Size(102, 23);
-            this.rgReportVersion.StyleController = this.layoutControl1;
-            this.rgReportVersion.TabIndex = 4;
-            //
-            // layoutReportVersion
-            //
-            this.layoutReportVersion.Control = this.rgReportVersion;
-            this.layoutReportVersion.Location = new System.Drawing.Point(776, 0);
-            this.layoutReportVersion.MinSize = new System.Drawing.Size(184, 32);
-            this.layoutReportVersion.Name = "layoutReportVersion";
-            this.layoutReportVersion.Padding = new DevExpress.XtraLayout.Utils.Padding(6, 6, 6, 6);
-            this.layoutReportVersion.Size = new System.Drawing.Size(184, 35);
-            this.layoutReportVersion.SizeConstraintsType = DevExpress.XtraLayout.SizeConstraintsType.Custom;
-            this.layoutReportVersion.Text = "Version";
-            this.layoutReportVersion.TextSize = new System.Drawing.Size(58, 15);
+            this.gstNote.AllowHotTrack = false;
+            this.gstNote.Location = new System.Drawing.Point(751, 0);
+            this.gstNote.Name = "gstNote";
+            this.gstNote.Padding = new DevExpress.XtraLayout.Utils.Padding(8, 6, 6, 6);
+            this.gstNote.Size = new System.Drawing.Size(209, 35);
+            this.gstNote.Text = "All monetary values exclude GST";
+            this.gstNote.TextAlignMode = DevExpress.XtraLayout.TextAlignModeItem.AutoSize;
             // 
             // ucStockRegister
             // 
@@ -201,8 +183,7 @@ namespace NSRetail.ReportForms.Stock.StockReports
             ((System.ComponentModel.ISupportInitialize)(this.layoutControlItem2)).EndInit();
             ((System.ComponentModel.ISupportInitialize)(this.layoutControlItem1)).EndInit();
             ((System.ComponentModel.ISupportInitialize)(this.layoutControlItem5)).EndInit();
-            ((System.ComponentModel.ISupportInitialize)(this.rgReportVersion.Properties)).EndInit();
-            ((System.ComponentModel.ISupportInitialize)(this.layoutReportVersion)).EndInit();
+            ((System.ComponentModel.ISupportInitialize)(this.gstNote)).EndInit();
             this.ResumeLayout(false);
 
         }
@@ -217,7 +198,6 @@ namespace NSRetail.ReportForms.Stock.StockReports
         private DevExpress.XtraLayout.LayoutControlItem layoutControlItem2;
         private DevExpress.XtraLayout.LayoutControlItem layoutControlItem1;
         private DevExpress.XtraLayout.LayoutControlItem layoutControlItem5;
-        private DevExpress.XtraEditors.RadioGroup rgReportVersion;
-        private DevExpress.XtraLayout.LayoutControlItem layoutReportVersion;
+        private DevExpress.XtraLayout.SimpleLabelItem gstNote;
     }
 }
