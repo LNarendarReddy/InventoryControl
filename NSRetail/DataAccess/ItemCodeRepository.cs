@@ -365,7 +365,7 @@ namespace DataAccess
                 {
                     cmd.Connection = SQLCon.Sqlconn();
                     cmd.CommandType = CommandType.StoredProcedure;
-                    cmd.CommandText = "[USP_R_GETOFFERS_BYITEM]";
+                    cmd.CommandText = "[dbo].[USP_R_GETOFFERS_BYITEM_V2]";
                     cmd.Parameters.AddWithValue("@ITEMID", ItemID);
                     using (SqlDataAdapter da = new SqlDataAdapter(cmd))
                     {

@@ -53,6 +53,11 @@ namespace NSRetail.ReportForms.Wareshouse.Profitability
                 , new IncludeSettings("SubManufacturer", "IncludeManufacturer", new List<string>{ "MANUFACTURERNAME" })
             };
 
+            NonSummableColumns = new List<string>
+            {
+                "Profit Margin % WOT (by WOT)", "Profit Margin % WOT (by WT)", "PROFITMARGINPERWT"
+            };
+
             SetPeriodicty(cmbPeriodicity, dtpFromDate, dtpToDate, includeFinYearly: true);
             SetFocusControls(cmbPeriodicity, dtpToDate, specificColumnHeaders);
         }
@@ -68,7 +73,7 @@ namespace NSRetail.ReportForms.Wareshouse.Profitability
                 , { "CategoryID", cmbCategory.EditValue }
             };
 
-            return GetReportData("USP_RPT_PROFITABILITY_PERIODICITY", parameters);
+            return GetReportData("USP_RPT_PROFITABILITY_PERIODICITY_V2", parameters);
         }
     }
 }

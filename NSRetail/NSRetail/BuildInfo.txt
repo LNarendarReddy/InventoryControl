@@ -1,4 +1,10 @@
-﻿v4.3.0
+﻿v4.3.1
+-- Periodicity and Stock Register now reverse tax only for the quantity returned by the customer.
+-- Stock Register and Stock As on Date now value each item code and MRP before totaling by SKU for branches, Warehouse and Damage & Wastage.
+-- Historical reports include transactions for retired items, item codes and prices.
+-- Fixed a timeout when opening View Offers from the Item List context menu.
+
+v4.3.0
 -- Added Store Stock Inward under Transaction Reports. It combines direct store purchases and inbound dispatches for selected receiving branches, with optional Source and Document Number columns.
 -- Added a dedicated Store Stock Inward View permission in the role and user access grids.
 -- Added Receiving Branch as an optional column in Purchases. Selecting it groups purchases by receiving branch.

@@ -20827,6 +20827,119 @@ BEGIN
     ORDER BY IP.ITEMCODE, IP.MRP, OFR.OFFERID;
 END
 GO
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+CREATE OR ALTER PROCEDURE [dbo].[USP_R_GETOFFERS_BYITEM_V2]
+    @ITEMID INT
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    DECLARE @Now DATETIME = GETDATE(), @MaxDate DATE = '21000101';
+
+    -- Materialize the selected prices before looking up any offers.
+    SELECT I.ITEMID, I.ITEMNAME, I.CATEGORYID, IC.ITEMCODEID, IC.ITEMCODE,
+        IC.HSNCODE, IP.ITEMPRICEID, IP.MRP, IP.SALEPRICE
+    INTO #ItemPrices
+    FROM dbo.ITEM I
+        INNER JOIN dbo.ITEMCODE IC ON IC.ITEMID = I.ITEMID
+        INNER JOIN dbo.ITEMPRICE IP ON IP.ITEMCODEID = IC.ITEMCODEID
+    WHERE I.ITEMID = @ITEMID
+        AND IC.DELETEDDATE IS NULL
+        AND IP.DELETEDDATE IS NULL;
+
+    -- UDF_GETOFFERS eligibility depends on code and category, not individual prices.
+    SELECT O.OFFERID, O.CATEGORYID
+    INTO #ActiveOffers
+    FROM dbo.OFFER O
+        LEFT JOIN dbo.BASEOFFER B ON B.BASEOFFERID = O.BASEOFFERID
+    WHERE O.ISACTIVE = 1 AND O.DELETEDDATE IS NULL
+        AND @Now BETWEEN ISNULL(O.STARTDATE, B.STARTDATE)
+            AND ISNULL(ISNULL(O.ENDDATE, B.ENDDATE), @MaxDate);
+
+    -- UNION keeps a single pair when both rules match or a code has multiple maps.
+    SELECT P.ITEMCODEID, A.OFFERID
+    INTO #EligibleOffers
+    FROM #ItemPrices P
+        INNER JOIN #ActiveOffers A ON A.CATEGORYID = P.CATEGORYID
+    UNION
+    SELECT P.ITEMCODEID, A.OFFERID
+    FROM #ItemPrices P
+        INNER JOIN dbo.OFFERITEMMAP M ON M.ITEMCODEID = P.ITEMCODEID
+        INNER JOIN #ActiveOffers A ON A.OFFERID = M.OFFERID
+    WHERE M.DELETEDDATE IS NULL;
+
+    -- A map on another code can still match by JSON ItemPriceID.
+    SELECT M.OFFERITEMMAPID, M.OFFERID, M.ITEMCODEID, M.NUMBEROFPIECES, M.OFFERITEMCONFIG
+    INTO #RelevantMaps
+    FROM dbo.OFFERITEMMAP M
+    WHERE M.DELETEDDATE IS NULL
+        AND EXISTS (SELECT 1 FROM #EligibleOffers E WHERE E.OFFERID = M.OFFERID);
+
+    -- Cache each property once per mapping, including on compatibility levels below 130.
+    SELECT M.OFFERITEMMAPID, M.OFFERID, M.ITEMCODEID, M.NUMBEROFPIECES,
+        TRY_CONVERT(INT, JSON_VALUE(M.OFFERITEMCONFIG, '$.ItemPriceID')) AS CONFIGITEMPRICEID,
+        JSON_VALUE(M.OFFERITEMCONFIG, '$.IsFreeItem') AS IsFreeItem,
+        JSON_VALUE(M.OFFERITEMCONFIG, '$.PriceBasedOn') AS PriceBasedOn,
+        TRY_CONVERT(DECIMAL(18, 2), JSON_VALUE(M.OFFERITEMCONFIG, '$.OfferPrice')) AS OFFERPRICE
+    INTO #OfferMaps
+    FROM #RelevantMaps M;
+
+    SELECT
+        IP.ITEMID,
+        IP.ITEMNAME,
+        IP.ITEMCODEID,
+        IP.ITEMCODE,
+        IP.HSNCODE,
+        IP.ITEMPRICEID,
+        IP.MRP,
+        IP.SALEPRICE,
+        'Offer' AS OFFERKIND,
+        OFR.OFFERID,
+        OFR.OFFERNAME,
+        OFR.OFFERCODE,
+        ISNULL(OFR.STARTDATE, BO.STARTDATE) AS STARTDATE,
+        ISNULL(OFR.ENDDATE, BO.ENDDATE) AS ENDDATE,
+        OFR.OFFERVALUE,
+        OT.OFFERTYPENAME AS OFFERTYPE,
+        OFR.BASEOFFERID,
+        BO.OFFERNAME AS BASEOFFERNAME,
+        BO.OFFERCODE AS BASEOFFERCODE,
+        BO.STARTDATE AS BASESTARTDATE,
+        BO.ENDDATE AS BASEENDDATE,
+        OIM.NUMBEROFPIECES,
+        CASE
+            WHEN LOWER(ISNULL(OIM.IsFreeItem, '0')) IN ('1', 'true') THEN 'Free Item'
+            WHEN OIM.OFFERITEMMAPID IS NOT NULL THEN 'Buying Item'
+            ELSE NULL
+        END AS OFFERITEMTYPE,
+        CASE OIM.PriceBasedOn
+            WHEN 'MRP' THEN 'MRP'
+            WHEN 'SP' THEN 'Sale Price'
+            WHEN 'OP' THEN 'Offer Price'
+            ELSE NULL
+        END AS PRICEBASEDONTEXT,
+        OIM.PriceBasedOn AS PRICEBASEDON,
+        OIM.OFFERPRICE
+    FROM #ItemPrices IP
+        INNER JOIN #EligibleOffers E ON E.ITEMCODEID = IP.ITEMCODEID
+        INNER JOIN dbo.OFFER OFR ON OFR.OFFERID = E.OFFERID
+        LEFT JOIN dbo.OFFERTYPE OT ON OFR.OFFERTYPEID = OT.OFFERTYPEID
+        LEFT JOIN dbo.BASEOFFER BO ON OFR.BASEOFFERID = BO.BASEOFFERID
+        OUTER APPLY
+        (
+            SELECT TOP (1) M.OFFERITEMMAPID, M.NUMBEROFPIECES, M.IsFreeItem,
+                M.PriceBasedOn, M.OFFERPRICE
+            FROM #OfferMaps M
+            WHERE M.OFFERID = E.OFFERID
+                AND (M.ITEMCODEID = IP.ITEMCODEID OR M.CONFIGITEMPRICEID = IP.ITEMPRICEID)
+            ORDER BY M.OFFERITEMMAPID
+        ) OIM
+    ORDER BY IP.ITEMCODE, IP.MRP, OFR.OFFERID;
+END
+GO
 /****** Object:  StoredProcedure [dbo].[USP_R_GETSYNCDATA]    Script Date: 05-12-2026 14:29:20 ******/
 SET ANSI_NULLS ON
 GO
@@ -31986,6 +32099,227 @@ BEGIN
 
 END
 GO
+
+CREATE OR ALTER PROCEDURE [dbo].[USP_RPT_PROFITABILITY_PERIODICITY_V2]
+(
+    @FromDate DATE
+    , @ToDate DATE
+    , @BranchIDs VARCHAR(1000)
+    , @Periodicity VARCHAR(20)
+    , @CategoryID VARCHAR(MAX)
+    , @IncludeItem BIT = 0
+    , @IncludeBranch BIT = 0
+    , @IncludeCategory BIT = 0
+    , @IncludeSubCategory BIT = 0
+    , @IncludeDate BIT = 0
+    , @IncludeClassification BIT = 0
+    , @IncludeSubClassification BIT = 0
+    , @IncludeSupplier BIT = 0
+    , @IncludeTax BIT = 0
+    , @IncludeBrand BIT = 0
+    , @IncludeManufacturer BIT = 0
+)
+AS
+BEGIN
+
+    SET NOCOUNT ON;
+    IF @FromDate IS NULL OR @ToDate IS NULL OR @FromDate > @ToDate OR @ToDate = '99991231'
+        THROW 50120, 'Invalid reporting dates.', 1;
+    DECLARE @EndExclusive date = DATEADD(day,1,@ToDate);
+    SELECT B.BRANCHID INTO #SelectedBranch
+    FROM dbo.BRANCH B
+    WHERE B.DELETEDDATE IS NULL AND ISNULL(B.ISWAREHOUSE,0) = 0
+      AND B.BRANCHID NOT IN (45,91,92,97,100,103)
+      AND B.BRANCHID IN (SELECT ITEM FROM dbo.SplitString(@BranchIDs,','));
+
+    -- Explicit category lists override the Periodicity default.
+    SET @CategoryID = NULLIF(LTRIM(RTRIM(@CategoryID)), '');
+    SELECT IP.ITEMPRICEID, IP.ITEMCODEID, IP.MRP, I.ISOPENITEM
+    INTO #SelectedPrice
+    FROM dbo.ITEMPRICE IP
+    JOIN dbo.ITEMCODE IC ON IC.ITEMCODEID = IP.ITEMCODEID
+    JOIN dbo.ITEM I ON I.ITEMID = IC.ITEMID
+    JOIN dbo.TBLCATEGORY C ON C.CATEGORYID = I.CATEGORYID
+    WHERE (@CategoryID IS NULL AND C.DELETEDDATE IS NULL AND C.CATEGORYID <> 18)
+       OR I.CATEGORYID IN (SELECT ITEM FROM dbo.SplitString(@CategoryID,','));
+    CREATE UNIQUE CLUSTERED INDEX IX_SelectedPrice ON #SelectedPrice(ITEMPRICEID);
+
+    -- One daily price group for both reports, independent of display grouping.
+    -- Master records are historical references. Only transaction deletion is filtered.
+    ;WITH Lines AS
+    (
+        SELECT B.BRANCHID, D.ITEMPRICEID, D.GSTID, D.CREATEDDATE,
+               D.QUANTITY, D.WEIGHTINKGS, D.BILLEDAMOUNT, D.GSTVALUE,
+               0 AS IsRefund, NULL AS RefundQty, NULL AS RefundWeight, NULL AS RefundAmount
+        FROM #SelectedBranch B
+        JOIN dbo.POS_BILL H ON H.BRANCHID = B.BRANCHID
+        JOIN dbo.POS_BILLDETAIL D ON D.BID = H.BID
+        WHERE H.BILLSTATUS = 1 AND D.DELETEDDATE IS NULL AND D.DAYCLOSUREID IS NOT NULL
+          AND D.CREATEDDATE >= @FromDate AND D.CREATEDDATE < @EndExclusive
+
+        UNION ALL
+
+        -- A refund has its own branch, date and closure. Include bill-less returns (status 3).
+        SELECT B.BRANCHID, D.ITEMPRICEID, D.GSTID, R.CREATEDDATE,
+               D.QUANTITY, D.WEIGHTINKGS, D.BILLEDAMOUNT, D.GSTVALUE,
+               1, R.REFUNDQUANTITY, R.REFUNDWEIGHTINKGS, R.REFUNDAMOUNT
+        FROM #SelectedBranch B
+        JOIN dbo.POS_CREFUND R ON R.BRANCHID = B.BRANCHID
+        JOIN dbo.POS_BILLDETAIL D ON D.BDID = R.BDID
+        WHERE R.DELETEDDATE IS NULL AND R.DAYCLOSUREID IS NOT NULL AND R.BDID IS NOT NULL
+          AND R.CREATEDDATE >= @FromDate AND R.CREATEDDATE < @EndExclusive
+    ),
+    Amounts AS
+    (
+        SELECT D.BRANCHID, D.ITEMPRICEID, D.GSTID, CONVERT(date,D.CREATEDDATE) AS SaleDay,
+               D.IsRefund, CASE WHEN D.IsRefund = 1 THEN Q.Returned ELSE Q.Sold END AS Qty,
+               CONVERT(decimal(19,2), CASE WHEN D.IsRefund = 0 THEN D.BILLEDAMOUNT
+                    ELSE COALESCE(D.RefundAmount, D.BILLEDAMOUNT * Q.Returned / NULLIF(Q.Sold,0)) END) AS Gross,
+               -- Reverse only the returned fraction of the original discounted ex-tax amount.
+               CONVERT(decimal(19,2), CASE WHEN D.IsRefund = 0 THEN V.WOT
+                    WHEN Q.Returned = 0 THEN 0
+                    WHEN Q.Sold <> 0 THEN V.WOT * Q.Returned / NULLIF(Q.Sold,0)
+                    ELSE D.RefundAmount * V.WOT / NULLIF(D.BILLEDAMOUNT,0) END) AS WOT
+        FROM Lines D
+        JOIN #SelectedPrice P ON P.ITEMPRICEID = D.ITEMPRICEID
+        CROSS APPLY (VALUES (
+            CONVERT(decimal(14,2), CASE WHEN P.ISOPENITEM = 1 THEN ISNULL(D.WEIGHTINKGS,0) ELSE ISNULL(D.QUANTITY,0) END),
+            CONVERT(decimal(14,2), CASE WHEN P.ISOPENITEM = 1 THEN ISNULL(D.RefundWeight,0) ELSE ISNULL(D.RefundQty,0) END)
+        )) Q(Sold,Returned)
+        CROSS APPLY (VALUES (CONVERT(decimal(16,2),D.BILLEDAMOUNT - ISNULL(D.GSTVALUE,0)))) V(WOT)
+    ),
+    Daily AS
+    (
+        SELECT A.BRANCHID, A.ITEMPRICEID, A.GSTID, A.SaleDay, U.UnitPrice,
+               SUM(CASE WHEN A.IsRefund = 0 THEN A.Qty ELSE 0 END) AS SoldQty,
+               SUM(CASE WHEN A.IsRefund = 1 THEN A.Qty ELSE 0 END) AS ReturnedQty,
+               SUM(CASE WHEN A.IsRefund = 0 THEN A.WOT ELSE 0 END) AS SaleWOT,
+               SUM(CASE WHEN A.IsRefund = 1 THEN A.WOT ELSE 0 END) AS ReturnWOT,
+               SUM(CASE WHEN A.IsRefund = 0 THEN A.Gross ELSE -A.Gross END) AS NetGross,
+               SUM(CASE WHEN A.IsRefund = 0 THEN A.WOT ELSE -A.WOT END) AS NetWOT,
+               CONVERT(decimal(19,2),SUM(CASE WHEN A.IsRefund = 0 THEN A.Qty ELSE -A.Qty END)) AS NetQty,
+               MAX(CASE WHEN A.WOT IS NULL THEN 1 ELSE 0 END) AS MissingAmount
+        FROM Amounts A
+        CROSS APPLY (VALUES (A.Gross / NULLIF(CONVERT(decimal(14,2),A.Qty),0))) U(UnitPrice)
+        GROUP BY A.BRANCHID, A.ITEMPRICEID, A.GSTID, A.SaleDay, U.UnitPrice
+    )
+    SELECT D.*, C.COSTPRICEWOT, C.COSTPRICEWT,
+           CONVERT(decimal(19,2), D.NetQty * C.COSTPRICEWOT) AS NetCostWOT,
+           CONVERT(decimal(19,2), D.NetQty * C.COSTPRICEWT) AS NetCostWT
+    INTO #DailySales
+    FROM Daily D
+    JOIN #SelectedPrice P ON P.ITEMPRICEID = D.ITEMPRICEID
+    LEFT JOIN dbo.AVGCOSTPRICE C ON C.ITEMCODEID = P.ITEMCODEID AND C.MRP = P.MRP
+        AND C.AVGCPDATE = DATEFROMPARTS(YEAR(D.SaleDay), MONTH(D.SaleDay), 1)
+    OPTION (RECOMPILE);
+
+    IF EXISTS (SELECT 1 FROM #DailySales WHERE MissingAmount = 1)
+        THROW 50124, 'Missing bill amount or unpriceable refund. Check the source bill details.', 1;
+
+    SELECT D.ITEMPRICEID, D.BRANCHID, D.GSTID, IP.SALEPRICE,
+           CONVERT(decimal(19,2), D.UnitPrice) AS ACTUALSALEPRICE,
+           CONVERT(decimal(19,2), D.UnitPrice) - Tax.UnitTax AS ACTUALSALEPRICEWOT,
+           Tax.UnitTax AS ACTUALSALEPRICETAX, D.NetQty AS SALEQUANTITY,
+           D.COSTPRICEWOT AS AVGCOSTPRICEWOT, D.COSTPRICEWT AS AVGCOSTPRICEWT,
+           D.COSTPRICEWT - D.COSTPRICEWOT AS AVGCOSTPRICETAX,
+           D.NetCostWOT AS TOTALCOSTPRICEWOT, D.NetCostWT AS TOTALCOSTPRICEWT,
+           D.NetCostWT - D.NetCostWOT AS TOTALCOSTPRICETAX,
+           CONVERT(decimal(19,2),D.NetWOT) AS TOTALSALEPRICEWOT,
+           CONVERT(decimal(19,2),D.NetGross) AS TOTALSALEPRICEWT,
+           CONVERT(decimal(19,2),D.NetGross) - CONVERT(decimal(19,2),D.NetWOT) AS TOTALSALETAX,
+           CASE @Periodicity WHEN 'Daily' THEN D.SaleDay
+               WHEN 'Monthly' THEN DATEFROMPARTS(YEAR(D.SaleDay),MONTH(D.SaleDay),1)
+               WHEN 'Yearly' THEN DATEFROMPARTS(YEAR(D.SaleDay),1,1)
+               WHEN 'Fin. Yearly' THEN DATEFROMPARTS(YEAR(DATEADD(month,-3,D.SaleDay)),4,1)
+           END AS PERIODICITY, CAST(NULL AS int) AS SUPPLIERID
+    INTO #Profitability
+    FROM #DailySales D
+    JOIN dbo.ITEMPRICE IP ON IP.ITEMPRICEID = D.ITEMPRICEID
+    LEFT JOIN dbo.GSTDETAIL G ON G.GSTID = D.GSTID
+    CROSS APPLY (VALUES (CONVERT(decimal(19,2), CONVERT(decimal(19,2),D.UnitPrice) -
+        CONVERT(decimal(19,2),D.UnitPrice) * 100 / NULLIF(100 + G.CGST + G.SGST + G.CESS,0)))) Tax(UnitTax);
+
+    SELECT
+        PTMAIN.PERIODICITY, B.BRANCHNAME, CAT.CATEGORYNAME, SC.SUBCATEGORYNAME,BR.BRANDNAME, MAN.MANUFACTURERNAME, I.SKUCODE, I.ITEMNAME, IC.ITEMCODE
+        , IP.MRP, PTMAIN.SALEPRICE, GST.GSTCODE, PTMAIN.ACTUALSALEPRICEWOT, PTMAIN.ACTUALSALEPRICETAX, PTMAIN.ACTUALSALEPRICE
+        , PTMAIN.SALEQUANTITY, PTMAIN.AVGCOSTPRICEWOT, PTMAIN.AVGCOSTPRICETAX, PTMAIN.AVGCOSTPRICEWT
+        , PTMAIN.TOTALSALEPRICEWOT, PTMAIN.TOTALSALETAX, PTMAIN.TOTALSALEPRICEWT, PTMAIN.TOTALCOSTPRICEWOT, PTMAIN.TOTALCOSTPRICETAX, PTMAIN.TOTALCOSTPRICEWT
+        , PTMAIN.PROFITMARGINWOT, PTMAIN.PROFITMARGINPERWOTBYWOT 'Profit Margin % WOT (by WOT)', PTMAIN.PROFITMARGINPERWOTBYWT 'Profit Margin % WOT (by WT)', PTMAIN.PROFITMARGINWT, PTMAIN.PROFITMARGINPERWT
+        , ICLS.CLASSIFICATIONNAME, ISCLS.SUBCLASSIFICATIONNAME, DLR.DEALERNAME
+    FROM
+        (
+            SELECT
+                 CASE WHEN @IncludeItem = 1 THEN PT.ITEMPRICEID ELSE NULL END ITEMPRICEID
+                , CASE WHEN @IncludeBranch = 1 THEN PT.BRANCHID ELSE NULL END BRANCHID
+                , CASE WHEN @IncludeCategory = 1 THEN I.CATEGORYID ELSE NULL END CATEGORYID
+                , CASE WHEN @IncludeSubCategory = 1 THEN I.SUBCATEGORYID ELSE NULL END SUBCATEGORYID
+                , CASE WHEN @IncludeDate = 1 THEN PT.PERIODICITY ELSE NULL END PERIODICITY
+                , CASE WHEN @IncludeClassification = 1 THEN I.CLASSIFICATIONID ELSE NULL END CLASSIFICATIONID
+                , CASE WHEN @IncludeSubClassification = 1 THEN I.SUBCLASSIFICATIONID ELSE NULL END SUBCLASSIFICATIONID
+                , CASE WHEN @IncludeItem = 1 THEN I.ITEMID ELSE NULL END ITEMID
+                , CASE WHEN @IncludeTax = 1 THEN PT.GSTID ELSE NULL END GSTID
+                , CASE WHEN @IncludeItem = 1 THEN PT.SALEPRICE ELSE NULL END SALEPRICE
+                , CASE WHEN @IncludeItem = 1 THEN PT.ACTUALSALEPRICEWOT ELSE NULL END ACTUALSALEPRICEWOT
+                , CASE WHEN @IncludeItem = 1 THEN PT.ACTUALSALEPRICETAX ELSE NULL END ACTUALSALEPRICETAX
+                , CASE WHEN @IncludeItem = 1 THEN PT.ACTUALSALEPRICE ELSE NULL END ACTUALSALEPRICE
+                , CASE WHEN @IncludeItem = 1 THEN SUM(PT.SALEQUANTITY) ELSE NULL END SALEQUANTITY
+                , CASE WHEN @IncludeItem = 1 THEN PT.AVGCOSTPRICEWOT ELSE NULL END AVGCOSTPRICEWOT
+                , CASE WHEN @IncludeItem = 1 THEN PT.AVGCOSTPRICETAX ELSE NULL END AVGCOSTPRICETAX
+                , CASE WHEN @IncludeItem = 1 THEN PT.AVGCOSTPRICEWT ELSE NULL END AVGCOSTPRICEWT
+                , CASE WHEN @IncludeSupplier = 1 THEN PT.SUPPLIERID ELSE NULL END SUPPLIERID
+                , SUM(PT.TOTALCOSTPRICEWOT) TOTALCOSTPRICEWOT, SUM(PT.TOTALCOSTPRICETAX) TOTALCOSTPRICETAX, SUM(PT.TOTALCOSTPRICEWT) TOTALCOSTPRICEWT
+                , SUM(PT.TOTALSALEPRICEWOT) TOTALSALEPRICEWOT, SUM(PT.TOTALSALETAX) TOTALSALETAX, SUM(PT.TOTALSALEPRICEWT) TOTALSALEPRICEWT
+                , CONVERT(decimal(28,2),SUM(TOTALSALEPRICEWOT)) - ISNULL(CONVERT(decimal(28,2),SUM(TOTALCOSTPRICEWOT)), 0) PROFITMARGINWOT
+                , CAST(((CONVERT(decimal(28,2),SUM(TOTALSALEPRICEWOT)) - ISNULL(CONVERT(decimal(28,2),SUM(TOTALCOSTPRICEWOT)),0)) / NULLIF(CONVERT(decimal(28,2),SUM(TOTALSALEPRICEWOT)),0)) * 100 AS DECIMAL(18, 2)) PROFITMARGINPERWOTBYWOT
+                , CAST(((CONVERT(decimal(28,2),SUM(TOTALSALEPRICEWOT)) - ISNULL(CONVERT(decimal(28,2),SUM(TOTALCOSTPRICEWOT)),0)) / NULLIF(CONVERT(decimal(28,2),SUM(TOTALSALEPRICEWT)),0)) * 100 AS DECIMAL(18, 2)) PROFITMARGINPERWOTBYWT
+                , CONVERT(decimal(28,2),SUM(TOTALSALEPRICEWT)) - ISNULL(CONVERT(decimal(28,2),SUM(TOTALCOSTPRICEWT)), 0) PROFITMARGINWT
+                , CAST(((CONVERT(decimal(28,2),SUM(TOTALSALEPRICEWT)) - ISNULL(CONVERT(decimal(28,2),SUM(TOTALCOSTPRICEWT)),0)) / NULLIF(CONVERT(decimal(28,2),SUM(TOTALSALEPRICEWT)),0)) * 100 AS DECIMAL(18, 2)) PROFITMARGINPERWT
+                , CASE WHEN @IncludeBrand = 1 THEN I.BRANDID ELSE NULL END BRANDID
+                , CASE WHEN @IncludeManufacturer = 1 THEN I.MANUFACTURERID ELSE NULL END MANUFACTURERID
+            FROM
+                #Profitability PT
+                INNER JOIN ITEMPRICE IP ON IP.ITEMPRICEID = PT.ITEMPRICEID
+                INNER JOIN ITEMCODE IC ON IC.ITEMCODEID = IP.ITEMCODEID
+                INNER JOIN ITEM I ON I.ITEMID = IC.ITEMID
+                INNER JOIN TBLCATEGORY CAT ON CAT.CATEGORYID = I.CATEGORYID
+                LEFT JOIN BRANCH B ON B.BRANCHID = PT.BRANCHID
+            GROUP BY
+                CASE WHEN @IncludeItem = 1 THEN PT.ITEMPRICEID ELSE NULL END
+                , CASE WHEN @IncludeBranch = 1 THEN PT.BRANCHID ELSE NULL END
+                , CASE WHEN @IncludeCategory = 1 THEN I.CATEGORYID ELSE NULL END
+                , CASE WHEN @IncludeSubCategory = 1 THEN I.SUBCATEGORYID ELSE NULL END
+                , CASE WHEN @IncludeDate = 1 THEN PT.PERIODICITY ELSE NULL END
+                , CASE WHEN @IncludeClassification = 1 THEN I.CLASSIFICATIONID ELSE NULL END
+                , CASE WHEN @IncludeSubClassification = 1 THEN I.SUBCLASSIFICATIONID ELSE NULL END
+                , CASE WHEN @IncludeItem = 1 THEN I.ITEMID ELSE NULL END
+                , CASE WHEN @IncludeTax = 1 THEN PT.GSTID ELSE NULL END
+                , CASE WHEN @IncludeItem = 1 THEN PT.ACTUALSALEPRICEWOT ELSE NULL END
+                , CASE WHEN @IncludeItem = 1 THEN PT.ACTUALSALEPRICETAX ELSE NULL END
+                , CASE WHEN @IncludeItem = 1 THEN PT.ACTUALSALEPRICE ELSE NULL END
+                , CASE WHEN @IncludeItem = 1 THEN PT.SALEPRICE ELSE NULL END
+                , CASE WHEN @IncludeSupplier = 1 THEN PT.SUPPLIERID ELSE NULL END
+                , CASE WHEN @IncludeItem = 1 THEN PT.AVGCOSTPRICEWOT ELSE NULL END
+                , CASE WHEN @IncludeItem = 1 THEN PT.AVGCOSTPRICETAX ELSE NULL END
+                , CASE WHEN @IncludeItem = 1 THEN PT.AVGCOSTPRICEWT ELSE NULL END
+                , CASE WHEN @IncludeBrand = 1 THEN I.BRANDID ELSE NULL END
+                , CASE WHEN @IncludeManufacturer = 1 THEN I.MANUFACTURERID ELSE NULL END
+        ) PTMAIN
+        LEFT JOIN ITEMPRICE IP ON PTMAIN.ITEMPRICEID = IP.ITEMPRICEID
+        LEFT JOIN ITEMCODE IC ON IC.ITEMCODEID = IP.ITEMCODEID
+        LEFT JOIN ITEM I ON I.ITEMID = IC.ITEMID
+        LEFT JOIN TBLCATEGORY CAT ON PTMAIN.CATEGORYID = CAT.CATEGORYID
+        LEFT JOIN SUBCATEGORY SC ON PTMAIN.SUBCATEGORYID = SC.SUBCATEGORYID
+        LEFT JOIN BRANCH B ON PTMAIN.BRANCHID = B.BRANCHID
+        LEFT JOIN ITEMCLASSIFICATION ICLS ON ICLS.CLASSIFICATIONID = PTMAIN.CLASSIFICATIONID
+        LEFT JOIN ITEMSUBCLASSIFICATION ISCLS ON ISCLS.SUBCLASSIFICATIONID = PTMAIN.SUBCLASSIFICATIONID
+        LEFT JOIN GSTDETAIL GST ON GST.GSTID = PTMAIN.GSTID
+        LEFT JOIN TBLDEALER DLR ON DLR.DEALERID = PTMAIN.SUPPLIERID
+        LEFT JOIN TBLBRAND BR ON PTMAIN.BRANDID = BR.BRANDID
+        LEFT JOIN TBLMANUFACTURER MAN ON PTMAIN.MANUFACTURERID = MAN.MANUFACTURERID
+    ORDER BY 1, 2, 3, 4, I.ITEMNAME, IC.ITEMCODE, IP.MRP, LEN(GSTCODE), GSTCODE
+
+END
+GO
 /****** Object:  StoredProcedure [dbo].[USP_RPT_PROFITABILITY_SKUWISE]    Script Date: 05-12-2026 14:29:20 ******/
 SET ANSI_NULLS ON
 GO
@@ -33812,7 +34146,7 @@ GO
 SET QUOTED_IDENTIFIER ON
 GO
 
-CREATE   PROCEDURE [dbo].[USP_RPT_STOCK_ASOFDATE_BRANCH_V2]
+CREATE OR ALTER PROCEDURE [dbo].[USP_RPT_STOCK_ASOFDATE_BRANCH_V2]
 (
     @AsOnDate DATE,
     @BranchID NVARCHAR(1000),
@@ -33852,7 +34186,7 @@ GO
 SET QUOTED_IDENTIFIER ON
 GO
 
-CREATE   PROCEDURE [dbo].[USP_RPT_STOCK_ASOFDATE_CORE_V2]
+CREATE OR ALTER PROCEDURE [dbo].[USP_RPT_STOCK_ASOFDATE_CORE_V2]
 (
     @AsOnDate DATE,
     @BranchID NVARCHAR(1000),
@@ -33865,7 +34199,8 @@ CREATE   PROCEDURE [dbo].[USP_RPT_STOCK_ASOFDATE_CORE_V2]
     @IncludeAvgCP BIT = 1,
     @IncludeBrand BIT = 0,
     @ReportType CHAR(1),
-    @IncludeItemCodeMRP BIT = 0
+    @IncludeItemCodeMRP BIT = 0,
+    @ForRegister bit = 0
 )
 AS
 BEGIN
@@ -33876,6 +34211,10 @@ BEGIN
         @FinYearStartDate DATE = '2024-04-01',
         @AvgCPDate DATE;
 
+    IF @ReportType IS NULL OR @ReportType NOT IN ('B','W','D')
+        THROW 50126, 'Invalid stock location.', 1;
+
+    SET @CategoryID = NULLIF(LTRIM(RTRIM(@CategoryID)), '');
     SELECT @AvgCPDate = DATEFROMPARTS(YEAR(@AsOnDate), MONTH(@AsOnDate), 1);
 
     CREATE TABLE #CATEGORY (CATEGORYID INT NOT NULL PRIMARY KEY);
@@ -33885,7 +34224,6 @@ BEGIN
     SELECT DISTINCT TRY_CONVERT(INT, ITEM)
     FROM dbo.SplitString(@CategoryID, ',')
     WHERE TRY_CONVERT(INT, ITEM) IS NOT NULL;
-
 
     IF NOT EXISTS (SELECT 1 FROM #CATEGORY)
     BEGIN
@@ -33917,8 +34255,7 @@ BEGIN
     SELECT I.ITEMID, I.CATEGORYID, I.SUBCATEGORYID, ISNULL(I.ISOPENITEM, 0)
     FROM ITEM I
         INNER JOIN #CATEGORY C ON C.CATEGORYID = I.CATEGORYID
-    WHERE I.DELETEDDATE IS NULL
-        AND (@ITEMID = 0 OR I.ITEMID = @ITEMID);
+    WHERE (@ITEMID = 0 OR I.ITEMID = @ITEMID);
 
     CREATE TABLE #ItemCountingDate
     (
@@ -34189,11 +34526,11 @@ BEGIN
             INNER JOIN #ReportItemPrice AS P ON P.ITEMPRICEID = D.ITEMPRICEID
             LEFT JOIN #CountCutoff AS C ON C.BRANCHID = B.BRANCHID AND C.ITEMID = P.ITEMID
             WHERE B.BILLSTATUS = 1
-              AND D.CREATEDDATE > ISNULL(C.COUNTINGDATE, CONVERT(datetime, @FinYearStartDate))
+              AND D.CREATEDDATE >= @FinYearStartDate AND (C.COUNTINGDATE IS NULL OR D.CREATEDDATE > C.COUNTINGDATE)
               AND B.BRANCHID = @SalesBranchID
               AND D.DELETEDDATE IS NULL
               AND D.DAYCLOSUREID IS NOT NULL
-              AND D.CREATEDDATE > @SalesMinCountingDate
+              AND D.CREATEDDATE >= @SalesMinCountingDate
               AND D.CREATEDDATE < @AsOnDateExclusive
             GROUP BY B.BRANCHID, D.ITEMPRICEID
         )
@@ -34217,10 +34554,10 @@ BEGIN
             INNER JOIN #ReportItemPrice AS P ON P.ITEMPRICEID = D.ITEMPRICEID
             LEFT JOIN #CountCutoff AS C ON C.BRANCHID = BR.BRANCHID AND C.ITEMID = P.ITEMID
             WHERE B.BILLSTATUS = 1
-              AND D.CREATEDDATE > ISNULL(C.COUNTINGDATE, CONVERT(datetime, @FinYearStartDate))
+              AND D.CREATEDDATE >= @FinYearStartDate AND (C.COUNTINGDATE IS NULL OR D.CREATEDDATE > C.COUNTINGDATE)
               AND D.DELETEDDATE IS NULL
               AND D.DAYCLOSUREID IS NOT NULL
-              AND D.CREATEDDATE > @SalesMinCountingDate
+              AND D.CREATEDDATE >= @SalesMinCountingDate
               AND D.CREATEDDATE < @AsOnDateExclusive
             GROUP BY BR.BRANCHID, D.ITEMPRICEID
         )
@@ -34245,11 +34582,11 @@ BEGIN
         INNER JOIN #ReportItemPrice AS P ON P.ITEMPRICEID = IP.ITEMPRICEID
         LEFT JOIN #CountCutoff AS C ON C.BRANCHID = CR.BRANCHID AND C.ITEMID = P.ITEMID
         WHERE CR.DELETEDDATE IS NULL
-          AND CR.CREATEDDATE > ISNULL(C.COUNTINGDATE, CONVERT(datetime, @FinYearStartDate))
+          AND CR.CREATEDDATE >= @FinYearStartDate AND (C.COUNTINGDATE IS NULL OR CR.CREATEDDATE > C.COUNTINGDATE)
           AND CR.DAYCLOSUREID IS NOT NULL
           AND CR.BDID IS NOT NULL
           AND CR.BRANCHID IS NOT NULL
-          AND CR.CREATEDDATE >= CONVERT(datetime, @FinYearStartDate)
+
           AND CR.CREATEDDATE < @AsOnDateExclusive
         GROUP BY CR.BRANCHID, IP.ITEMPRICEID
     )
@@ -34330,10 +34667,16 @@ BEGIN
                 INNER JOIN ITEMCODE IC ON IC.ITEMCODEID = IP.ITEMCODEID
                 INNER JOIN ITEM I ON I.ITEMID = IC.ITEMID
                 INNER JOIN ITEM PITEM ON PITEM.ITEMID = I.PARENTITEMID
-                INNER JOIN ITEMCODE PIC ON PIC.ITEMID = PITEM.ITEMID
-                INNER JOIN ITEMPRICE PARENTIP ON PARENTIP.ITEMCODEID = PIC.ITEMCODEID
-                    AND PARENTIP.DELETEDDATE IS NULL
-                    AND ISNULL(PARENTIP.PARENTITEMPRICEID, 0) = 0
+                -- Credit a converted return once. Prefer its recorded parent, then the
+                -- latest active root price, falling back to history for a retired parent.
+                CROSS APPLY (
+                    SELECT TOP (1) PP.ITEMPRICEID
+                    FROM dbo.ITEMCODE PIC
+                    JOIN dbo.ITEMPRICE PP ON PP.ITEMCODEID = PIC.ITEMCODEID
+                    WHERE PIC.ITEMID = PITEM.ITEMID AND ISNULL(PP.PARENTITEMPRICEID,0) = 0
+                    ORDER BY CASE WHEN PP.ITEMPRICEID = IP.PARENTITEMPRICEID THEN 0
+                                  WHEN PP.DELETEDDATE IS NULL THEN 1 ELSE 2 END, PP.ITEMPRICEID DESC
+                ) PARENTIP
                 LEFT JOIN UOM U ON U.UOMID = I.UOMID
                 INNER JOIN #BRANCH AS SelectedBranch ON SelectedBranch.BRANCHID = ROR.LOCATIONTOMOVESTOCK
                 INNER JOIN #ReportItemPrice AS P ON P.ITEMPRICEID = PARENTIP.ITEMPRICEID
@@ -34441,6 +34784,25 @@ BEGIN
     INNER JOIN #ReportItemPrice AS P ON P.ITEMPRICEID = M.ITEMPRICEID
     LEFT JOIN #CountCutoff AS C ON C.BRANCHID = M.BRANCHID AND C.ITEMID = P.ITEMID;
 
+    -- Internal snapshot mode avoids nested INSERT EXEC when capturing Register V2.
+    -- The caller owns this local temporary table. No app result set in this mode.
+    IF @ForRegister = 1
+    BEGIN
+        IF OBJECT_ID('tempdb..#RegisterPriceSnapshot') IS NULL
+            THROW 50125, 'Snapshot mode requires the Stock Register V2 caller.', 1;
+        INSERT INTO #RegisterPriceSnapshot (BRANCHID,ITEMPRICEID,CURRENTSTOCK,TOTALAVGCOSTPRICEWOT)
+        SELECT M.BRANCHID, M.ITEMPRICEID, Q.Balance, Q.Balance * ISNULL(C.COSTPRICEWOT,0)
+        FROM #Movement M
+        JOIN dbo.ITEMPRICE IP ON IP.ITEMPRICEID = M.ITEMPRICEID
+        LEFT JOIN dbo.AVGCOSTPRICE C ON C.ITEMCODEID = M.ITEMCODEID AND C.MRP = IP.MRP
+            AND C.AVGCPDATE = @AvgCPDate
+        CROSS APPLY (VALUES (CONVERT(decimal(19,2), M.OPENINGSTOCK + M.STOCKENTRY
+            + M.STOCKDISPATCHIN + M.CUSTOMERREFUND + M.STOCKADJUSTMENT - M.STOCKDISPATCHOUT
+            - M.SUPPLIERRETURNS - M.SALE + CASE WHEN @ReportType = 'B' THEN -M.BRANCHREFUND ELSE M.BRANCHREFUND END))) Q(Balance)
+        WHERE Q.Balance <> 0;
+        RETURN;
+    END;
+
     -- COSTKEY is ITEMPRICEID for detail mode, otherwise ITEMID.
     CREATE TABLE #LatestItemCost
     (
@@ -34473,44 +34835,6 @@ BEGIN
     FROM LatestCost
     WHERE RN = 1;
 
-    CREATE TABLE #AverageItemCost
-    (
-        COSTKEY INT NOT NULL PRIMARY KEY,
-        COSTPRICEWOT DECIMAL(18, 4) NULL,
-        COSTPRICEWT DECIMAL(18, 4) NULL
-    );
-
-    -- Aggregate stored averages before matching them to report rows.
-    SELECT
-        AICP.ITEMCODEID,
-        AICP.MRP,
-        CONVERT(DECIMAL(18, 4), AVG(CONVERT(DECIMAL(18, 4), AICP.COSTPRICEWOT))) AS COSTPRICEWOT,
-        CONVERT(DECIMAL(18, 4), AVG(CONVERT(DECIMAL(18, 4), AICP.COSTPRICEWT))) AS COSTPRICEWT
-    INTO #AverageItemMRPCost
-    FROM AVGCOSTPRICE AICP
-        INNER JOIN ITEMCODE IC ON IC.ITEMCODEID = AICP.ITEMCODEID
-        INNER JOIN #ReportItem RI ON RI.ITEMID = IC.ITEMID
-    WHERE AICP.AVGCPDATE = @AvgCPDate
-        AND @IncludeAvgCP = 1
-        AND @IncludeItemCodeMRP = 1
-    GROUP BY AICP.ITEMCODEID, AICP.MRP;
-
-    IF ISNULL(@IncludeItemCodeMRP, 0) = 0
-    BEGIN
-        INSERT INTO #AverageItemCost (COSTKEY, COSTPRICEWOT, COSTPRICEWT)
-        SELECT
-            IC.ITEMID,
-            AVG(CONVERT(DECIMAL(18, 4), AICP.COSTPRICEWOT)),
-            AVG(CONVERT(DECIMAL(18, 4), AICP.COSTPRICEWT))
-        FROM AVGCOSTPRICE AICP
-            INNER JOIN ITEMCODE IC ON IC.ITEMCODEID = AICP.ITEMCODEID
-            INNER JOIN #ReportItem RI ON RI.ITEMID = IC.ITEMID
-        WHERE AICP.AVGCPDATE = @AvgCPDate
-            AND @IncludeAvgCP = 1
-        GROUP BY IC.ITEMID;
-    END;
-
-    -- Format the report after calculating costs.
     IF @IncludeItemCodeMRP = 1
     BEGIN
         SELECT
@@ -34569,21 +34893,9 @@ BEGIN
             LEFT JOIN #LatestItemCost LICP
                 ON LICP.COSTKEY = CASE WHEN @IncludeItemCodeMRP = 1 THEN M.ITEMPRICEID ELSE M.ITEMID END
                 AND @IncludeLatestCP = 1
-            LEFT JOIN #AverageItemCost SKUCP
-                ON SKUCP.COSTKEY = M.ITEMID
-                AND ISNULL(@IncludeItemCodeMRP, 0) = 0
-                AND @IncludeAvgCP = 1
-            LEFT JOIN #AverageItemMRPCost MRPCP
-                ON MRPCP.ITEMCODEID = M.ITEMCODEID
-                AND MRPCP.MRP = IP.MRP
-            AND @IncludeItemCodeMRP = 1
-                AND @IncludeAvgCP = 1
-            CROSS APPLY
-            (
-                SELECT
-                    CASE WHEN @IncludeItemCodeMRP = 1 THEN MRPCP.COSTPRICEWOT ELSE SKUCP.COSTPRICEWOT END AS COSTPRICEWOT,
-                    CASE WHEN @IncludeItemCodeMRP = 1 THEN MRPCP.COSTPRICEWT ELSE SKUCP.COSTPRICEWT END AS COSTPRICEWT
-            ) AICP
+
+            LEFT JOIN dbo.AVGCOSTPRICE AICP ON AICP.ITEMCODEID = M.ITEMCODEID
+                AND AICP.MRP = IP.MRP AND AICP.AVGCPDATE = @AvgCPDate AND @IncludeAvgCP = 1
             CROSS APPLY
             (
                 SELECT
@@ -34607,8 +34919,21 @@ BEGIN
     END
     ELSE
     BEGIN
-        -- Sum stock at SKU level before joining item descriptions and costs.
-        ;WITH SKUResult AS
+
+        -- Preserve each price balance (including negative amounts) through valuation.
+        ;WITH PriceStock AS
+        (
+            SELECT M.*,
+                CONVERT(decimal(19,2), M.OPENINGSTOCK + M.STOCKENTRY + M.STOCKDISPATCHIN
+                    + M.CUSTOMERREFUND + M.STOCKADJUSTMENT - M.STOCKDISPATCHOUT
+                    - M.SUPPLIERRETURNS - M.SALE + CASE WHEN @ReportType = 'B' THEN -M.BRANCHREFUND ELSE M.BRANCHREFUND END) AS Balance,
+                C.COSTPRICEWOT, C.COSTPRICEWT
+            FROM #Movement M
+            JOIN dbo.ITEMPRICE IP ON IP.ITEMPRICEID = M.ITEMPRICEID
+            LEFT JOIN dbo.AVGCOSTPRICE C ON C.ITEMCODEID = M.ITEMCODEID
+                AND C.MRP = IP.MRP AND C.AVGCPDATE = @AvgCPDate AND @IncludeAvgCP = 1
+        ),
+        SKUResult AS
         (
             SELECT M.BRANCHID, M.ITEMID, MAX(M.CATEGORYID) AS CATEGORYID,
                    MAX(M.COUNTINGDATE) AS COUNTINGDATE,
@@ -34621,25 +34946,11 @@ BEGIN
                    SUM(M.SUPPLIERRETURNS) AS SUPPLIERRETURNS,
                    SUM(M.SALE) AS SALE,
                    SUM(M.STOCKADJUSTMENT) AS STOCKADJUSTMENT
-            FROM #Movement AS M
-            WHERE M.OPENINGSTOCK <> 0
-               OR M.STOCKENTRY <> 0
-               OR M.STOCKDISPATCHIN <> 0
-               OR M.STOCKDISPATCHOUT <> 0
-               OR M.CUSTOMERREFUND <> 0
-               OR M.BRANCHREFUND <> 0
-               OR M.SUPPLIERRETURNS <> 0
-               OR M.SALE <> 0
-               OR M.STOCKADJUSTMENT <> 0
+                   , SUM(M.Balance) AS CURRENTSTOCK
+                   , SUM(CONVERT(decimal(28,4), M.Balance * ISNULL(M.COSTPRICEWOT,0))) AS ValueWOT
+                   , SUM(CONVERT(decimal(28,4), M.Balance * ISNULL(M.COSTPRICEWT,0))) AS ValueWT
+            FROM PriceStock M
             GROUP BY M.BRANCHID, M.ITEMID
-        ),
-        SKUResultWithStock AS
-        (
-            SELECT S.*,
-                   S.OPENINGSTOCK + S.STOCKENTRY + S.STOCKDISPATCHIN + S.CUSTOMERREFUND
-                   + S.STOCKADJUSTMENT - S.STOCKDISPATCHOUT - S.SUPPLIERRETURNS - S.SALE
-                   + CASE WHEN @ReportType = 'B' THEN -S.BRANCHREFUND ELSE S.BRANCHREFUND END AS CURRENTSTOCK
-            FROM SKUResult AS S
         )
         SELECT
             I.SKUCODE,
@@ -34670,8 +34981,8 @@ BEGIN
             S.CURRENTSTOCK,
             CASE WHEN @IncludeLatestCP = 1 THEN ISNULL(LICP.COSTPRICEWOT, 0) * S.CURRENTSTOCK ELSE NULL END AS TOTALLATESTCOSTPRICEWOT,
             CASE WHEN @IncludeLatestCP = 1 THEN ISNULL(LICP.COSTPRICEWT, 0) * S.CURRENTSTOCK ELSE NULL END AS TOTALLATESTCOSTPRICEWT,
-            CASE WHEN @IncludeAvgCP = 1 THEN ISNULL(AICP.COSTPRICEWOT, 0) * S.CURRENTSTOCK ELSE NULL END AS TOTALAVGCOSTPRICEWOT,
-            CASE WHEN @IncludeAvgCP = 1 THEN ISNULL(AICP.COSTPRICEWT, 0) * S.CURRENTSTOCK ELSE NULL END AS TOTALAVGCOSTPRICEWT,
+            CASE WHEN @IncludeAvgCP = 1 THEN S.ValueWOT END AS TOTALAVGCOSTPRICEWOT,
+            CASE WHEN @IncludeAvgCP = 1 THEN S.ValueWT END AS TOTALAVGCOSTPRICEWT,
             CASE WHEN @IncludeBrand = 1 THEN BRD.BRANDNAME ELSE NULL END AS BRANDNAME,
             CASE WHEN @IncludeBrand = 1 THEN MFR.MANUFACTURERNAME ELSE NULL END AS MANUFACTURERNAME,
             B.BRANCHNAME,
@@ -34681,7 +34992,7 @@ BEGIN
             CAST(NULL AS int) AS ITEMCODEID,
             S.ITEMID,
             S.CATEGORYID
-        FROM SKUResultWithStock AS S
+        FROM SKUResult AS S
         INNER JOIN dbo.BRANCH AS B ON B.BRANCHID = S.BRANCHID
         INNER JOIN dbo.ITEM AS I ON I.ITEMID = S.ITEMID
         INNER JOIN dbo.TBLCATEGORY AS CAT ON CAT.CATEGORYID = I.CATEGORYID
@@ -34695,8 +35006,13 @@ BEGIN
         LEFT JOIN dbo.TBLBRAND AS BRD ON BRD.BRANDID = I.BRANDID AND @IncludeBrand = 1
         LEFT JOIN dbo.TBLMANUFACTURER AS MFR ON MFR.MANUFACTURERID = I.MANUFACTURERID AND @IncludeBrand = 1
         LEFT JOIN #LatestItemCost AS LICP ON LICP.COSTKEY = S.ITEMID AND @IncludeLatestCP = 1
-        LEFT JOIN #AverageItemCost AS AICP ON AICP.COSTKEY = S.ITEMID AND @IncludeAvgCP = 1
-        WHERE S.CURRENTSTOCK <> 0
+
+        -- Unit columns are derived for display only. Never reprice the SKU from them.
+        CROSS APPLY (VALUES (
+            CONVERT(decimal(28,4),S.ValueWOT / NULLIF(CONVERT(decimal(19,2),S.CURRENTSTOCK),0)),
+            CONVERT(decimal(28,4),S.ValueWT / NULLIF(CONVERT(decimal(19,2),S.CURRENTSTOCK),0))
+        )) AICP(COSTPRICEWOT,COSTPRICEWT)
+        WHERE S.CURRENTSTOCK <> 0 OR S.ValueWOT <> 0 OR S.ValueWT <> 0
         ORDER BY B.BRANCHNAME, I.SKUCODE
         OPTION (RECOMPILE);
     END;
@@ -34709,9 +35025,10 @@ GO
 SET QUOTED_IDENTIFIER ON
 GO
 
-CREATE PROCEDURE [dbo].[USP_RPT_STOCK_REGISTER_BRANCH_V2]
+CREATE OR ALTER PROCEDURE [dbo].[USP_RPT_STOCK_REGISTER_CORE_V2]
     @FromDate date,
     @ToDate date,
+    @ReportType char(1),
     @BranchID nvarchar(1000),
     @ItemID int = 0,
     @CategoryID varchar(500) = '',
@@ -34735,26 +35052,27 @@ BEGIN
     SET @CategoryID = NULLIF(LTRIM(RTRIM(@CategoryID)), '');
 
     SELECT B.BRANCHID, B.BRANCHNAME
-    INTO #RegisterBranch
+    INTO #SelectedBranch
     FROM dbo.BRANCH B
     WHERE B.DELETEDDATE IS NULL
-        AND ISNULL(B.ISWAREHOUSE, 0) = 0
-        AND B.BRANCHID NOT IN (45, 91, 92, 97, 100, 103)
+        AND ((@ReportType = 'B' AND ISNULL(B.ISWAREHOUSE,0) = 0
+              AND B.BRANCHID NOT IN (45,91,92,97,100,103))
+          OR (@ReportType = 'W' AND B.BRANCHID = 45)
+          OR (@ReportType = 'D' AND B.BRANCHID = 100))
         AND EXISTS
         (
             SELECT 1 FROM dbo.SplitString(@BranchID, ',') S
             WHERE TRY_CONVERT(int, S.ITEM) = B.BRANCHID
         );
 
-    IF NOT EXISTS (SELECT 1 FROM #RegisterBranch)
-        THROW 50122, 'Select at least one retail branch for the Stock Register.', 1;
+    IF NOT EXISTS (SELECT 1 FROM #SelectedBranch)
+        THROW 50122, 'Select an available branch or stock location.', 1;
 
     SELECT I.ITEMID, I.SKUCODE, I.ITEMNAME, I.HSNCODE, I.GSTID, ISNULL(I.ISOPENITEM, 0) AS ISOPENITEM
     INTO #RegisterItem
     FROM dbo.ITEM I
     INNER JOIN dbo.TBLCATEGORY C ON C.CATEGORYID = I.CATEGORYID
-    WHERE I.DELETEDDATE IS NULL
-        AND (@ItemID = 0 OR I.ITEMID = @ItemID)
+    WHERE (@ItemID = 0 OR I.ITEMID = @ItemID)
         AND
         (
             (@CategoryID IS NULL AND C.DELETEDDATE IS NULL)
@@ -34767,66 +35085,54 @@ BEGIN
 
     CREATE UNIQUE CLUSTERED INDEX IX_RegisterItem ON #RegisterItem (ITEMID);
 
-    SELECT IP.ITEMPRICEID, I.ITEMID, I.ISOPENITEM
-    INTO #RegisterPrice
+    SELECT IP.ITEMPRICEID, IP.ITEMCODEID, IP.MRP, I.ITEMID, I.ISOPENITEM
+    INTO #SelectedPrice
     FROM dbo.ITEMPRICE IP
     INNER JOIN dbo.ITEMCODE IC ON IC.ITEMCODEID = IP.ITEMCODEID
     INNER JOIN #RegisterItem I ON I.ITEMID = IC.ITEMID;
 
-    CREATE UNIQUE CLUSTERED INDEX IX_RegisterPrice ON #RegisterPrice (ITEMPRICEID);
+    CREATE UNIQUE CLUSTERED INDEX IX_RegisterPrice ON #SelectedPrice (ITEMPRICEID);
 
-    -- Capture the versioned branch report's SKU projection. It omits zero balances.
-    -- Seed the calculation table with snapshot keys and add new keys from period movements.
-    CREATE TABLE #BranchSnapshot
+    -- Keep price keys from the opening snapshot until the final SKU roll-up.
+    CREATE TABLE #RegisterPriceSnapshot
     (
-        SKUCODE nvarchar(100), ITEMCODE nvarchar(100), ITEMNAME nvarchar(500), GSTCODE nvarchar(20),
-        MRP decimal(18, 2), CATEGORYNAME nvarchar(500), SUBCATEGORYNAME nvarchar(500),
-        CLASSIFICATIONNAME nvarchar(500), SUBCLASSIFICATIONNAME nvarchar(500), HSNCODE nvarchar(100),
-        LATESTCOSTPRICEWOT decimal(19, 4), LATESTCOSTPRICETAX decimal(19, 4), LATESTCOSTPRICEWT decimal(19, 4),
-        AVGCOSTPRICEWOT decimal(19, 4), AVGCOSTPRICETAX decimal(19, 4), AVGCOSTPRICEWT decimal(19, 4),
-        OPENINGSTOCK decimal(38, 2), STOCKENTRY decimal(38, 2), STOCKDISPATCHIN decimal(38, 2),
-        STOCKDISPATCHOUT decimal(38, 2), CUSTOMERREFUND decimal(38, 2), BRANCHREFUND decimal(38, 2),
-        SUPPLIERRETURNS decimal(38, 2), SALE decimal(38, 2), STOCKADJUSTMENT decimal(38, 2),
-        CURRENTSTOCK decimal(19, 2), TOTALLATESTCOSTPRICEWOT decimal(38, 4), TOTALLATESTCOSTPRICEWT decimal(38, 4),
-        TOTALAVGCOSTPRICEWOT decimal(38, 4), TOTALAVGCOSTPRICEWT decimal(38, 4), BRANDNAME nvarchar(500),
-        MANUFACTURERNAME nvarchar(500), BRANCHNAME nvarchar(500), COUNTINGDATE datetime,
-        BRANCHID int, ITEMPRICEID int, ITEMCODEID int, ITEMID int, CATEGORYID int
+        BRANCHID int NOT NULL, ITEMPRICEID int NOT NULL,
+        CURRENTSTOCK decimal(19,2) NOT NULL, TOTALAVGCOSTPRICEWOT decimal(38,4),
+        PRIMARY KEY (BRANCHID, ITEMPRICEID)
     );
 
-    INSERT INTO #BranchSnapshot
-    EXEC dbo.USP_RPT_STOCK_ASOFDATE_BRANCH_V2
+    EXEC dbo.USP_RPT_STOCK_ASOFDATE_CORE_V2
         @AsOnDate = @OpeningDate, @BranchID = @BranchID, @ItemID = @ItemID,
-        @CategoryID = @CategoryID, @IncludeLatestCP = 0, @IncludeAvgCP = 1, @IncludeItemCodeMRP = 0;
+        @CategoryID = @CategoryID, @IncludeLatestCP = 0, @IncludeAvgCP = 1, @IncludeItemCodeMRP = 1, @ReportType = @ReportType, @ForRegister = 1;
 
-    SELECT BRANCHID, ITEMID, CURRENTSTOCK, AVGCOSTPRICEWOT
+    SELECT BRANCHID, ITEMPRICEID, CURRENTSTOCK, TOTALAVGCOSTPRICEWOT AS OpeningValue
     INTO #RegisterOpening
-    FROM #BranchSnapshot;
+    FROM #RegisterPriceSnapshot WHERE CURRENTSTOCK <> 0;
 
     CREATE TABLE #RegisterClosing
     (
         BRANCHID int,
-        ITEMID int,
+        ITEMPRICEID int,
         CURRENTSTOCK decimal(19, 2)
     );
 
     IF @IncludeClosingSnapshot = 1
     BEGIN
-        TRUNCATE TABLE #BranchSnapshot;
+        TRUNCATE TABLE #RegisterPriceSnapshot;
 
-        INSERT INTO #BranchSnapshot
-        EXEC dbo.USP_RPT_STOCK_ASOFDATE_BRANCH_V2
+        EXEC dbo.USP_RPT_STOCK_ASOFDATE_CORE_V2
             @AsOnDate = @ToDate, @BranchID = @BranchID, @ItemID = @ItemID,
-            @CategoryID = @CategoryID, @IncludeLatestCP = 0, @IncludeAvgCP = 1, @IncludeItemCodeMRP = 0;
+            @CategoryID = @CategoryID, @IncludeLatestCP = 0, @IncludeAvgCP = 1, @IncludeItemCodeMRP = 1, @ReportType = @ReportType, @ForRegister = 1;
 
-        INSERT INTO #RegisterClosing (BRANCHID, ITEMID, CURRENTSTOCK)
-        SELECT BRANCHID, ITEMID, CURRENTSTOCK
-        FROM #BranchSnapshot;
+        INSERT INTO #RegisterClosing (BRANCHID, ITEMPRICEID, CURRENTSTOCK)
+        SELECT BRANCHID, ITEMPRICEID, CURRENTSTOCK
+        FROM #RegisterPriceSnapshot WHERE CURRENTSTOCK <> 0;
     END;
 
     CREATE TABLE #RegisterTotals
     (
         BRANCHID int NOT NULL,
-        ITEMID int NOT NULL,
+        ITEMPRICEID int NOT NULL,
         PURCHASEQUANTITY decimal(38, 2) NOT NULL DEFAULT 0,
         PURCHASEVALUE decimal(38, 6) NULL,
         MISSINGPURCHASEVALUE int NOT NULL DEFAULT 0,
@@ -34840,14 +35146,11 @@ BEGIN
         MISSINGDISPATCHOUTVALUE int NOT NULL DEFAULT 0,
         SALEQUANTITY decimal(38, 2) NOT NULL DEFAULT 0,
         SALEVALUE decimal(38, 6) NULL,
-        MISSINGSALEVALUE int NOT NULL DEFAULT 0,
         SALECOSTVALUE decimal(38, 6) NULL,
-        MISSINGSALECOST int NOT NULL DEFAULT 0,
+        NETCOST decimal(38,2) NULL,
         CUSTOMERRETURNQUANTITY decimal(38, 2) NOT NULL DEFAULT 0,
         CUSTOMERRETURNVALUE decimal(38, 6) NULL,
-        MISSINGCUSTOMERRETURNVALUE int NOT NULL DEFAULT 0,
         CUSTOMERRETURNATSALEVALUE decimal(38, 6) NULL,
-        MISSINGCUSTOMERRETURNATSALEVALUE int NOT NULL DEFAULT 0,
         BRANCHRETURNQUANTITY decimal(38, 2) NOT NULL DEFAULT 0,
         BRANCHRETURNVALUE decimal(38, 6) NULL,
         MISSINGBRANCHRETURNVALUE int NOT NULL DEFAULT 0,
@@ -34857,35 +35160,30 @@ BEGIN
         STOCKADJUSTMENTQUANTITY decimal(38, 2) NOT NULL DEFAULT 0,
         STOCKADJUSTMENTVALUE decimal(38, 6) NULL,
         MISSINGSTOCKADJUSTMENTVALUE int NOT NULL DEFAULT 0,
-        PRIMARY KEY (BRANCHID, ITEMID)
+        PRIMARY KEY (BRANCHID, ITEMPRICEID)
     );
 
-    INSERT INTO #RegisterTotals (BRANCHID, ITEMID)
-    SELECT BRANCHID, ITEMID FROM #RegisterOpening
+    INSERT INTO #RegisterTotals (BRANCHID, ITEMPRICEID)
+    SELECT BRANCHID, ITEMPRICEID FROM #RegisterOpening
     UNION
-    SELECT BRANCHID, ITEMID FROM #RegisterClosing;
+    SELECT BRANCHID, ITEMPRICEID FROM #RegisterClosing;
 
-    -- Share one SKU average-cost lookup across the movement sources and closing valuation.
     DECLARE @FirstCostMonth date = DATEFROMPARTS(YEAR(@FromDate), MONTH(@FromDate), 1);
     DECLARE @ClosingCostMonth date = DATEFROMPARTS(YEAR(@ToDate), MONTH(@ToDate), 1);
 
-    SELECT I.ITEMID, ACP.AVGCPDATE AS COSTMONTH,
-        AVG(CONVERT(decimal(18, 4), ACP.COSTPRICEWOT)) AS COSTPRICEWOT
+    SELECT P.ITEMPRICEID, ACP.AVGCPDATE AS COSTMONTH, ACP.COSTPRICEWOT
     INTO #RegisterCost
-    FROM #RegisterItem I
-    INNER JOIN dbo.ITEMCODE IC ON IC.ITEMID = I.ITEMID
-    INNER JOIN dbo.AVGCOSTPRICE ACP ON ACP.ITEMCODEID = IC.ITEMCODEID
-    WHERE ACP.AVGCPDATE >= @FirstCostMonth AND ACP.AVGCPDATE <= @ClosingCostMonth
-    GROUP BY I.ITEMID, ACP.AVGCPDATE;
-
-    CREATE UNIQUE CLUSTERED INDEX IX_RegisterCost ON #RegisterCost (ITEMID, COSTMONTH);
+    FROM #SelectedPrice P
+    JOIN dbo.AVGCOSTPRICE ACP ON ACP.ITEMCODEID = P.ITEMCODEID AND ACP.MRP = P.MRP
+    WHERE ACP.AVGCPDATE BETWEEN @FirstCostMonth AND @ClosingCostMonth;
+    CREATE UNIQUE CLUSTERED INDEX IX_RegisterCost ON #RegisterCost (ITEMPRICEID, COSTMONTH);
 
     SELECT B.BRANCHID, ICP.ITEMPRICEID, SE.UPDATEDATE,
         ISNULL(SED.QUANTITY, 0) AS QUANTITY, ISNULL(SED.WEIGHTINKGS, 0) AS WEIGHTINKGS,
         CONVERT(decimal(19, 4), SED.TOTALPRICEWOT) AS VALUEWOT
     INTO #RegisterPurchase
     FROM dbo.STOCKENTRY SE
-    INNER JOIN #RegisterBranch B ON B.BRANCHID = SE.RECEIVINGBRANCHID
+    INNER JOIN #SelectedBranch B ON B.BRANCHID = SE.RECEIVINGBRANCHID
     INNER JOIN dbo.STOCKENTRYDETAIL SED ON SED.STOCKENTRYID = SE.STOCKENTRYID
     INNER JOIN dbo.ITEMCOSTPRICE ICP ON ICP.ITEMCOSTPRICEID = SED.ITEMCOSTPRICEID
     WHERE SE.STATUS = 1 AND SE.DELETEDDATE IS NULL AND SED.DELETEDDATE IS NULL
@@ -34894,229 +35192,342 @@ BEGIN
 
     ;WITH MonthlyPurchases AS
     (
-        SELECT S.BRANCHID, P.ITEMID, DATEFROMPARTS(YEAR(S.UPDATEDATE), MONTH(S.UPDATEDATE), 1) AS COSTMONTH,
+        SELECT S.BRANCHID, P.ITEMPRICEID, DATEFROMPARTS(YEAR(S.UPDATEDATE), MONTH(S.UPDATEDATE), 1) AS COSTMONTH,
             SUM(CONVERT(decimal(19, 2), CASE WHEN P.ISOPENITEM = 1 THEN S.WEIGHTINKGS ELSE S.QUANTITY END)) AS QTY,
             SUM(S.VALUEWOT) AS VALUEWOT,
             MAX(CASE WHEN S.VALUEWOT IS NULL THEN 1 ELSE 0 END) AS MISSINGVALUE
         FROM #RegisterPurchase S
-        INNER JOIN #RegisterPrice P ON P.ITEMPRICEID = S.ITEMPRICEID
-        GROUP BY S.BRANCHID, P.ITEMID, DATEFROMPARTS(YEAR(S.UPDATEDATE), MONTH(S.UPDATEDATE), 1)
+        INNER JOIN #SelectedPrice P ON P.ITEMPRICEID = S.ITEMPRICEID
+        GROUP BY S.BRANCHID, P.ITEMPRICEID, DATEFROMPARTS(YEAR(S.UPDATEDATE), MONTH(S.UPDATEDATE), 1)
     ),
     SourceTotals AS
     (
-        SELECT M.BRANCHID, M.ITEMID, SUM(M.QTY) AS QTY, SUM(M.VALUEWOT) AS VALUEWOT,
+        SELECT M.BRANCHID, M.ITEMPRICEID, SUM(M.QTY) AS QTY, SUM(M.VALUEWOT) AS VALUEWOT,
             MAX(M.MISSINGVALUE) AS MISSINGVALUE,
             SUM(CONVERT(decimal(19, 2), M.QTY) * C.COSTPRICEWOT) AS COSTVALUE,
             MAX(CASE WHEN M.QTY <> 0 AND C.COSTPRICEWOT IS NULL THEN 1 ELSE 0 END) AS MISSINGCOST
         FROM MonthlyPurchases M
-        LEFT JOIN #RegisterCost C ON C.ITEMID = M.ITEMID AND C.COSTMONTH = M.COSTMONTH
-        GROUP BY M.BRANCHID, M.ITEMID
+        LEFT JOIN #RegisterCost C ON C.ITEMPRICEID = M.ITEMPRICEID AND C.COSTMONTH = M.COSTMONTH
+        GROUP BY M.BRANCHID, M.ITEMPRICEID
     )
     MERGE #RegisterTotals AS T
-    USING SourceTotals AS S ON S.BRANCHID = T.BRANCHID AND S.ITEMID = T.ITEMID
+    USING SourceTotals AS S ON S.BRANCHID = T.BRANCHID AND S.ITEMPRICEID = T.ITEMPRICEID
     WHEN MATCHED THEN
         UPDATE SET PURCHASEQUANTITY = S.QTY, PURCHASEVALUE = S.VALUEWOT, MISSINGPURCHASEVALUE = S.MISSINGVALUE,
             PURCHASECOSTVALUE = S.COSTVALUE, MISSINGPURCHASECOST = S.MISSINGCOST
     WHEN NOT MATCHED BY TARGET THEN
-        INSERT (BRANCHID, ITEMID, PURCHASEQUANTITY, PURCHASEVALUE, MISSINGPURCHASEVALUE, PURCHASECOSTVALUE, MISSINGPURCHASECOST)
-        VALUES (S.BRANCHID, S.ITEMID, S.QTY, S.VALUEWOT, S.MISSINGVALUE, S.COSTVALUE, S.MISSINGCOST);
+        INSERT (BRANCHID, ITEMPRICEID, PURCHASEQUANTITY, PURCHASEVALUE, MISSINGPURCHASEVALUE, PURCHASECOSTVALUE, MISSINGPURCHASECOST)
+        VALUES (S.BRANCHID, S.ITEMPRICEID, S.QTY, S.VALUEWOT, S.MISSINGVALUE, S.COSTVALUE, S.MISSINGCOST);
 
     DROP TABLE #RegisterPurchase;
 
     ;WITH MonthlyTotals AS
     (
-        SELECT B.BRANCHID, P.ITEMID, M.COSTMONTH,
+        SELECT B.BRANCHID, P.ITEMPRICEID, M.COSTMONTH,
             CONVERT(decimal(19, 2), SUM(Q.QTY)) AS QTY
-        FROM #RegisterBranch AS B
+        FROM #SelectedBranch AS B
         INNER JOIN dbo.STOCKDISPATCH AS SD ON SD.TOBRANCHID = B.BRANCHID
         INNER JOIN dbo.STOCKDISPATCHDETAIL AS SDD ON SDD.STOCKDISPATCHID = SD.STOCKDISPATCHID
-        INNER JOIN #RegisterPrice AS P ON P.ITEMPRICEID = SDD.ITEMPRICEID
+        INNER JOIN #SelectedPrice AS P ON P.ITEMPRICEID = SDD.ITEMPRICEID
         CROSS APPLY (VALUES (CONVERT(decimal(19, 2), CASE WHEN P.ISOPENITEM = 1 THEN ISNULL(SDD.WEIGHTINKGS, 0)
                                                         ELSE SDD.DISPATCHQUANTITY END))) AS Q(QTY)
         CROSS APPLY (VALUES (DATEFROMPARTS(YEAR(SD.STATUSAPPROVEDDATE), MONTH(SD.STATUSAPPROVEDDATE), 1))) AS M(COSTMONTH)
         WHERE TRY_CONVERT(int, SD.STATUS) = 2 AND SDD.ISACCEPTED = 1
           AND SD.DELETEDDATE IS NULL AND SDD.DELETEDDATE IS NULL
           AND SD.STATUSAPPROVEDDATE >= CONVERT(datetime, @FromDate) AND SD.STATUSAPPROVEDDATE < CONVERT(datetime, @EndExclusive)
-        GROUP BY B.BRANCHID, P.ITEMID, M.COSTMONTH
+        GROUP BY B.BRANCHID, P.ITEMPRICEID, M.COSTMONTH
     ),
     SourceTotals AS
     (
-        SELECT M.BRANCHID, M.ITEMID, SUM(M.QTY) AS QTY,
+        SELECT M.BRANCHID, M.ITEMPRICEID, SUM(M.QTY) AS QTY,
             SUM(M.QTY * C.COSTPRICEWOT) AS VALUEWOT,
             MAX(CASE WHEN M.QTY <> 0 AND C.COSTPRICEWOT IS NULL THEN 1 ELSE 0 END) AS MISSINGVALUE
         FROM MonthlyTotals M
-        LEFT JOIN #RegisterCost C ON C.ITEMID = M.ITEMID AND C.COSTMONTH = M.COSTMONTH
-        GROUP BY M.BRANCHID, M.ITEMID
+        LEFT JOIN #RegisterCost C ON C.ITEMPRICEID = M.ITEMPRICEID AND C.COSTMONTH = M.COSTMONTH
+        GROUP BY M.BRANCHID, M.ITEMPRICEID
     )
     MERGE #RegisterTotals AS T
-    USING SourceTotals AS S ON S.BRANCHID = T.BRANCHID AND S.ITEMID = T.ITEMID
+    USING SourceTotals AS S ON S.BRANCHID = T.BRANCHID AND S.ITEMPRICEID = T.ITEMPRICEID
     WHEN MATCHED THEN
         UPDATE SET DISPATCHINQUANTITY = S.QTY, DISPATCHINVALUE = S.VALUEWOT,
             MISSINGDISPATCHINVALUE = S.MISSINGVALUE
     WHEN NOT MATCHED BY TARGET THEN
-        INSERT (BRANCHID, ITEMID, DISPATCHINQUANTITY, DISPATCHINVALUE, MISSINGDISPATCHINVALUE)
-        VALUES (S.BRANCHID, S.ITEMID, S.QTY, S.VALUEWOT, S.MISSINGVALUE)
+        INSERT (BRANCHID, ITEMPRICEID, DISPATCHINQUANTITY, DISPATCHINVALUE, MISSINGDISPATCHINVALUE)
+        VALUES (S.BRANCHID, S.ITEMPRICEID, S.QTY, S.VALUEWOT, S.MISSINGVALUE)
     OPTION (RECOMPILE);
 
-    -- Retail Stock Register follows Stock As on Date and excludes Dispatch Out.
-    -- The output columns retain their zero defaults.
-    DECLARE @SalesBranchID int;
-    SELECT @SalesBranchID = MIN(BRANCHID)
-    FROM #RegisterBranch
-    HAVING COUNT(*) = 1;
+    IF @ReportType IN ('W','D')
+    BEGIN
+        -- Include posted outbound dispatches, including lines awaiting acceptance.
+        ;WITH MonthlyTotals AS
+        (
+            SELECT B.BRANCHID, P.ITEMPRICEID, M.COSTMONTH,
+                CONVERT(decimal(19, 2), SUM(Q.QTY)) AS QTY
+            FROM #SelectedBranch AS B
+            INNER JOIN dbo.STOCKDISPATCH AS SD ON SD.FROMBRANCHID = B.BRANCHID
+            INNER JOIN dbo.STOCKDISPATCHDETAIL AS SDD ON SDD.STOCKDISPATCHID = SD.STOCKDISPATCHID
+            INNER JOIN #SelectedPrice AS P ON P.ITEMPRICEID = SDD.ITEMPRICEID
+            CROSS APPLY (VALUES (CONVERT(decimal(19, 2), CASE WHEN P.ISOPENITEM = 1 THEN ISNULL(SDD.WEIGHTINKGS, 0)
+                                                            ELSE SDD.DISPATCHQUANTITY END))) AS Q(QTY)
+            CROSS APPLY (VALUES (DATEFROMPARTS(YEAR(SD.UPDATEDATE), MONTH(SD.UPDATEDATE), 1))) AS M(COSTMONTH)
+            WHERE TRY_CONVERT(int, SD.STATUS) <> 0
+              AND SD.DELETEDDATE IS NULL AND SDD.DELETEDDATE IS NULL
+              AND SD.UPDATEDATE >= CONVERT(datetime, @FromDate) AND SD.UPDATEDATE < CONVERT(datetime, @EndExclusive)
+            GROUP BY B.BRANCHID, P.ITEMPRICEID, M.COSTMONTH
+        ),
+        SourceTotals AS
+        (
+            SELECT M.BRANCHID, M.ITEMPRICEID, SUM(M.QTY) AS QTY,
+                SUM(M.QTY * C.COSTPRICEWOT) AS VALUEWOT,
+                MAX(CASE WHEN M.QTY <> 0 AND C.COSTPRICEWOT IS NULL THEN 1 ELSE 0 END) AS MISSINGVALUE
+            FROM MonthlyTotals M
+            LEFT JOIN #RegisterCost C ON C.ITEMPRICEID = M.ITEMPRICEID AND C.COSTMONTH = M.COSTMONTH
+            GROUP BY M.BRANCHID, M.ITEMPRICEID
+        )
+        MERGE #RegisterTotals AS T
+        USING SourceTotals AS S ON S.BRANCHID = T.BRANCHID AND S.ITEMPRICEID = T.ITEMPRICEID
+        WHEN MATCHED THEN
+            UPDATE SET DISPATCHOUTQUANTITY = S.QTY, DISPATCHOUTVALUE = S.VALUEWOT,
+                MISSINGDISPATCHOUTVALUE = S.MISSINGVALUE
+        WHEN NOT MATCHED BY TARGET THEN
+            INSERT (BRANCHID, ITEMPRICEID, DISPATCHOUTQUANTITY, DISPATCHOUTVALUE, MISSINGDISPATCHOUTVALUE)
+            VALUES (S.BRANCHID, S.ITEMPRICEID, S.QTY, S.VALUEWOT, S.MISSINGVALUE)
+        OPTION (RECOMPILE);
+    END;
 
-    ;WITH SaleLines AS
+    -- One daily price group for both reports, independent of display grouping.
+    -- Master records are historical references. Only transaction deletion is filtered.
+    ;WITH Lines AS
     (
-        -- A single branch uses the same bill and bill-detail seeks as Stock As on Date.
-        SELECT PB.BRANCHID, PBD.ITEMPRICEID, PBD.QUANTITY, PBD.WEIGHTINKGS,
-               PBD.BILLEDAMOUNT, PBD.GSTVALUE, PBD.CREATEDDATE
-        FROM dbo.POS_BILL AS PB WITH (FORCESEEK (IX_POS_BILL_Branch_Completed (BRANCHID)))
-        INNER JOIN dbo.POS_BILLDETAIL AS PBD WITH (FORCESEEK (IX_POS_BILLDETAIL_Bill_SaleDate (BID, CREATEDDATE)))
-            ON PBD.BID = PB.BID
-        WHERE PB.BRANCHID = @SalesBranchID
-          AND PB.BILLSTATUS = 1
-          AND PBD.DELETEDDATE IS NULL AND PBD.DAYCLOSUREID IS NOT NULL
-          AND PBD.CREATEDDATE >= CONVERT(datetime, @FromDate) AND PBD.CREATEDDATE < CONVERT(datetime, @EndExclusive)
+        SELECT B.BRANCHID, D.ITEMPRICEID, D.GSTID, D.CREATEDDATE,
+               D.QUANTITY, D.WEIGHTINKGS, D.BILLEDAMOUNT, D.GSTVALUE,
+               0 AS IsRefund, NULL AS RefundQty, NULL AS RefundWeight, NULL AS RefundAmount
+        FROM #SelectedBranch B
+        JOIN dbo.POS_BILL H ON H.BRANCHID = B.BRANCHID
+        JOIN dbo.POS_BILLDETAIL D ON D.BID = H.BID
+        WHERE H.BILLSTATUS = 1 AND D.DELETEDDATE IS NULL AND D.DAYCLOSUREID IS NOT NULL
+          AND D.CREATEDDATE >= @FromDate AND D.CREATEDDATE < @EndExclusive
 
         UNION ALL
 
-        SELECT B.BRANCHID, PBD.ITEMPRICEID, PBD.QUANTITY, PBD.WEIGHTINKGS,
-               PBD.BILLEDAMOUNT, PBD.GSTVALUE, PBD.CREATEDDATE
-        FROM #RegisterBranch AS B
-        INNER JOIN dbo.POS_BILL AS PB ON PB.BRANCHID = B.BRANCHID
-        INNER JOIN dbo.POS_BILLDETAIL AS PBD ON PBD.BID = PB.BID
-        WHERE @SalesBranchID IS NULL
-          AND PB.BILLSTATUS = 1
-          AND PBD.DELETEDDATE IS NULL AND PBD.DAYCLOSUREID IS NOT NULL
-          AND PBD.CREATEDDATE >= CONVERT(datetime, @FromDate) AND PBD.CREATEDDATE < CONVERT(datetime, @EndExclusive)
+        -- A refund has its own branch, date and closure. Include bill-less returns (status 3).
+        SELECT B.BRANCHID, D.ITEMPRICEID, D.GSTID, R.CREATEDDATE,
+               D.QUANTITY, D.WEIGHTINKGS, D.BILLEDAMOUNT, D.GSTVALUE,
+               1, R.REFUNDQUANTITY, R.REFUNDWEIGHTINKGS, R.REFUNDAMOUNT
+        FROM #SelectedBranch B
+        JOIN dbo.POS_CREFUND R ON R.BRANCHID = B.BRANCHID
+        JOIN dbo.POS_BILLDETAIL D ON D.BDID = R.BDID
+        WHERE R.DELETEDDATE IS NULL AND R.DAYCLOSUREID IS NOT NULL AND R.BDID IS NOT NULL
+          AND R.CREATEDDATE >= @FromDate AND R.CREATEDDATE < @EndExclusive
     ),
-    SaleValues AS
+    Amounts AS
     (
-        SELECT S.BRANCHID, P.ITEMID, DATEFROMPARTS(YEAR(S.CREATEDDATE), MONTH(S.CREATEDDATE), 1) AS COSTMONTH,
-               CONVERT(decimal(19, 2), CASE WHEN P.ISOPENITEM = 1 THEN ISNULL(S.WEIGHTINKGS, 0)
-                                           ELSE ISNULL(S.QUANTITY, 0) END) AS QTY,
-               CONVERT(decimal(19, 4), S.BILLEDAMOUNT - ISNULL(S.GSTVALUE, 0)) AS VALUEWOT
-        FROM SaleLines AS S
-        INNER JOIN #RegisterPrice AS P ON P.ITEMPRICEID = S.ITEMPRICEID
+        SELECT D.BRANCHID, D.ITEMPRICEID, D.GSTID, CONVERT(date,D.CREATEDDATE) AS SaleDay,
+               D.IsRefund, CASE WHEN D.IsRefund = 1 THEN Q.Returned ELSE Q.Sold END AS Qty,
+               CONVERT(decimal(19,2), CASE WHEN D.IsRefund = 0 THEN D.BILLEDAMOUNT
+                    ELSE COALESCE(D.RefundAmount, D.BILLEDAMOUNT * Q.Returned / NULLIF(Q.Sold,0)) END) AS Gross,
+               -- Reverse only the returned fraction of the original discounted ex-tax amount.
+               CONVERT(decimal(19,2), CASE WHEN D.IsRefund = 0 THEN V.WOT
+                    WHEN Q.Returned = 0 THEN 0
+                    WHEN Q.Sold <> 0 THEN V.WOT * Q.Returned / NULLIF(Q.Sold,0)
+                    ELSE D.RefundAmount * V.WOT / NULLIF(D.BILLEDAMOUNT,0) END) AS WOT
+        FROM Lines D
+        JOIN #SelectedPrice P ON P.ITEMPRICEID = D.ITEMPRICEID
+        CROSS APPLY (VALUES (
+            CONVERT(decimal(14,2), CASE WHEN P.ISOPENITEM = 1 THEN ISNULL(D.WEIGHTINKGS,0) ELSE ISNULL(D.QUANTITY,0) END),
+            CONVERT(decimal(14,2), CASE WHEN P.ISOPENITEM = 1 THEN ISNULL(D.RefundWeight,0) ELSE ISNULL(D.RefundQty,0) END)
+        )) Q(Sold,Returned)
+        CROSS APPLY (VALUES (CONVERT(decimal(16,2),D.BILLEDAMOUNT - ISNULL(D.GSTVALUE,0)))) V(WOT)
     ),
-    MonthlySales AS
+    Daily AS
     (
-        SELECT S.BRANCHID, S.ITEMID, S.COSTMONTH, SUM(S.QTY) AS QTY, SUM(S.VALUEWOT) AS VALUEWOT,
-               MAX(CASE WHEN S.VALUEWOT IS NULL THEN 1 ELSE 0 END) AS MISSINGVALUE
-        FROM SaleValues AS S
-        GROUP BY S.BRANCHID, S.ITEMID, S.COSTMONTH
-    ),
-    SourceTotals AS
-    (
-        SELECT M.BRANCHID, M.ITEMID, SUM(M.QTY) AS QTY, SUM(M.VALUEWOT) AS VALUEWOT,
-               MAX(M.MISSINGVALUE) AS MISSINGVALUE,
-               SUM(CONVERT(decimal(19, 2), M.QTY) * C.COSTPRICEWOT) AS COSTVALUE,
-               MAX(CASE WHEN M.QTY <> 0 AND C.COSTPRICEWOT IS NULL THEN 1 ELSE 0 END) AS MISSINGCOST
-        FROM MonthlySales AS M
-        LEFT JOIN #RegisterCost AS C ON C.ITEMID = M.ITEMID AND C.COSTMONTH = M.COSTMONTH
-        GROUP BY M.BRANCHID, M.ITEMID
+        SELECT A.BRANCHID, A.ITEMPRICEID, A.GSTID, A.SaleDay, U.UnitPrice,
+               SUM(CASE WHEN A.IsRefund = 0 THEN A.Qty ELSE 0 END) AS SoldQty,
+               SUM(CASE WHEN A.IsRefund = 1 THEN A.Qty ELSE 0 END) AS ReturnedQty,
+               SUM(CASE WHEN A.IsRefund = 0 THEN A.WOT ELSE 0 END) AS SaleWOT,
+               SUM(CASE WHEN A.IsRefund = 1 THEN A.WOT ELSE 0 END) AS ReturnWOT,
+               SUM(CASE WHEN A.IsRefund = 0 THEN A.Gross ELSE -A.Gross END) AS NetGross,
+               SUM(CASE WHEN A.IsRefund = 0 THEN A.WOT ELSE -A.WOT END) AS NetWOT,
+               CONVERT(decimal(19,2),SUM(CASE WHEN A.IsRefund = 0 THEN A.Qty ELSE -A.Qty END)) AS NetQty,
+               MAX(CASE WHEN A.WOT IS NULL THEN 1 ELSE 0 END) AS MissingAmount
+        FROM Amounts A
+        CROSS APPLY (VALUES (A.Gross / NULLIF(CONVERT(decimal(14,2),A.Qty),0))) U(UnitPrice)
+        GROUP BY A.BRANCHID, A.ITEMPRICEID, A.GSTID, A.SaleDay, U.UnitPrice
     )
-    MERGE #RegisterTotals AS T
-    USING SourceTotals AS S ON S.BRANCHID = T.BRANCHID AND S.ITEMID = T.ITEMID
-    WHEN MATCHED THEN
-        UPDATE SET SALEQUANTITY = S.QTY, SALEVALUE = S.VALUEWOT, MISSINGSALEVALUE = S.MISSINGVALUE,
-            SALECOSTVALUE = S.COSTVALUE, MISSINGSALECOST = S.MISSINGCOST
-    WHEN NOT MATCHED BY TARGET THEN
-        INSERT (BRANCHID, ITEMID, SALEQUANTITY, SALEVALUE, MISSINGSALEVALUE, SALECOSTVALUE, MISSINGSALECOST)
-        VALUES (S.BRANCHID, S.ITEMID, S.QTY, S.VALUEWOT, S.MISSINGVALUE, S.COSTVALUE, S.MISSINGCOST)
-    OPTION (FORCE ORDER, RECOMPILE);
-
-    ;WITH MonthlyTotals AS
-    (
-        SELECT B.BRANCHID, P.ITEMID, M.COSTMONTH,
-            CONVERT(decimal(19, 2), SUM(Q.QTY)) AS QTY,
-            SUM(R.RETURNATSALEVALUE) AS RETURNATSALEVALUE,
-            MAX(CASE WHEN R.RETURNATSALEVALUE IS NULL THEN 1 ELSE 0 END) AS MISSINGRETURNATSALEVALUE
-        FROM #RegisterBranch AS B
-        INNER JOIN dbo.POS_CREFUND AS CR ON CR.BRANCHID = B.BRANCHID
-        INNER JOIN dbo.POS_BILLDETAIL AS PBD ON PBD.BDID = CR.BDID
-        INNER JOIN #RegisterPrice AS P ON P.ITEMPRICEID = PBD.ITEMPRICEID
-        CROSS APPLY (VALUES (CONVERT(decimal(19, 2), CASE WHEN P.ISOPENITEM = 1 THEN ISNULL(CR.REFUNDWEIGHTINKGS, 0)
-                                                        ELSE ISNULL(CR.REFUNDQUANTITY, 0) END))) AS Q(QTY)
-        CROSS APPLY (VALUES (DATEFROMPARTS(YEAR(CR.CREATEDDATE), MONTH(CR.CREATEDDATE), 1))) AS M(COSTMONTH)
-        -- Reverse the returned units at their original billed price, including line discounts.
-        CROSS APPLY (VALUES (CONVERT(decimal(19, 2), CASE WHEN P.ISOPENITEM = 1 THEN PBD.WEIGHTINKGS
-                                                        ELSE PBD.QUANTITY END))) AS Sold(QTY)
-        CROSS APPLY (VALUES (CONVERT(decimal(28, 8), CASE WHEN Q.QTY = 0 THEN 0 ELSE
-            CONVERT(decimal(19, 4), PBD.BILLEDAMOUNT - ISNULL(PBD.GSTVALUE, 0))
-            / NULLIF(Sold.QTY, 0) * Q.QTY END))) AS R(RETURNATSALEVALUE)
-        WHERE CR.DELETEDDATE IS NULL AND CR.DAYCLOSUREID IS NOT NULL AND CR.BDID IS NOT NULL
-          AND CR.CREATEDDATE >= CONVERT(datetime, @FromDate) AND CR.CREATEDDATE < CONVERT(datetime, @EndExclusive)
-        GROUP BY B.BRANCHID, P.ITEMID, M.COSTMONTH
-    ),
-    SourceTotals AS
-    (
-        SELECT M.BRANCHID, M.ITEMID, SUM(M.QTY) AS QTY,
-            SUM(M.QTY * C.COSTPRICEWOT) AS VALUEWOT,
-            SUM(M.RETURNATSALEVALUE) AS RETURNATSALEVALUE,
-            MAX(M.MISSINGRETURNATSALEVALUE) AS MISSINGRETURNATSALEVALUE,
-            MAX(CASE WHEN M.QTY <> 0 AND C.COSTPRICEWOT IS NULL THEN 1 ELSE 0 END) AS MISSINGVALUE
-        FROM MonthlyTotals M
-        LEFT JOIN #RegisterCost C ON C.ITEMID = M.ITEMID AND C.COSTMONTH = M.COSTMONTH
-        GROUP BY M.BRANCHID, M.ITEMID
-    )
-    MERGE #RegisterTotals AS T
-    USING SourceTotals AS S ON S.BRANCHID = T.BRANCHID AND S.ITEMID = T.ITEMID
-    WHEN MATCHED THEN
-        UPDATE SET CUSTOMERRETURNQUANTITY = S.QTY, CUSTOMERRETURNVALUE = S.VALUEWOT,
-            MISSINGCUSTOMERRETURNVALUE = S.MISSINGVALUE, CUSTOMERRETURNATSALEVALUE = S.RETURNATSALEVALUE,
-            MISSINGCUSTOMERRETURNATSALEVALUE = S.MISSINGRETURNATSALEVALUE
-    WHEN NOT MATCHED BY TARGET THEN
-        INSERT (BRANCHID, ITEMID, CUSTOMERRETURNQUANTITY, CUSTOMERRETURNVALUE, MISSINGCUSTOMERRETURNVALUE,
-            CUSTOMERRETURNATSALEVALUE, MISSINGCUSTOMERRETURNATSALEVALUE)
-        VALUES (S.BRANCHID, S.ITEMID, S.QTY, S.VALUEWOT, S.MISSINGVALUE, S.RETURNATSALEVALUE, S.MISSINGRETURNATSALEVALUE)
+    SELECT D.*, C.COSTPRICEWOT, C.COSTPRICEWT,
+           CONVERT(decimal(19,2), D.NetQty * C.COSTPRICEWOT) AS NetCostWOT,
+           CONVERT(decimal(19,2), D.NetQty * C.COSTPRICEWT) AS NetCostWT
+    INTO #DailySales
+    FROM Daily D
+    JOIN #SelectedPrice P ON P.ITEMPRICEID = D.ITEMPRICEID
+    LEFT JOIN dbo.AVGCOSTPRICE C ON C.ITEMCODEID = P.ITEMCODEID AND C.MRP = P.MRP
+        AND C.AVGCPDATE = DATEFROMPARTS(YEAR(D.SaleDay), MONTH(D.SaleDay), 1)
     OPTION (RECOMPILE);
 
-    SELECT B.BRANCHID, BRD.ITEMPRICEID, BR.UPDATEDDATE AS POSTEDDATE,
-        ISNULL(BRD.QUANTITY, 0) AS QUANTITY, ISNULL(BRD.WEIGHTINKGS, 0) AS WEIGHTINKGS
-    INTO #RegisterBranchReturn
-    FROM dbo.POS_BREFUND BR
-    INNER JOIN #RegisterBranch B ON B.BRANCHID = BR.BRANCHID
-    INNER JOIN dbo.POS_BREFUNDDETAIL BRD ON BRD.BRID = BR.BRID
-    WHERE BR.STATUS = 1 AND BRD.REASONID <> 5 AND BR.DELETEDDATE IS NULL AND BRD.DELETEDDATE IS NULL
-        AND BR.UPDATEDDATE >= @FromDate AND BR.UPDATEDDATE < @EndExclusive
-    OPTION (RECOMPILE);
+    IF EXISTS (SELECT 1 FROM #DailySales WHERE MissingAmount = 1)
+        THROW 50124, 'Missing bill amount or unpriceable refund. Check the source bill details.', 1;
 
-    ;WITH MonthlyTotals AS
+    ;WITH Sales AS
     (
-        SELECT S.BRANCHID, P.ITEMID, M.COSTMONTH,
-            CONVERT(decimal(19, 2), SUM(Q.QTY)) AS QTY
-        FROM #RegisterBranchReturn S
-        INNER JOIN #RegisterPrice P ON P.ITEMPRICEID = S.ITEMPRICEID
-        CROSS APPLY (VALUES (CONVERT(decimal(19, 2), CASE WHEN P.ISOPENITEM = 1 THEN S.WEIGHTINKGS ELSE S.QUANTITY END))) Q(QTY)
-        CROSS APPLY (VALUES (DATEFROMPARTS(YEAR(S.POSTEDDATE), MONTH(S.POSTEDDATE), 1))) M(COSTMONTH)
-        GROUP BY S.BRANCHID, P.ITEMID, M.COSTMONTH
-    ),
-    SourceTotals AS
-    (
-        SELECT M.BRANCHID, M.ITEMID, SUM(M.QTY) AS QTY,
-            SUM(M.QTY * C.COSTPRICEWOT) AS VALUEWOT,
-            MAX(CASE WHEN M.QTY <> 0 AND C.COSTPRICEWOT IS NULL THEN 1 ELSE 0 END) AS MISSINGVALUE
-        FROM MonthlyTotals M
-        LEFT JOIN #RegisterCost C ON C.ITEMID = M.ITEMID AND C.COSTMONTH = M.COSTMONTH
-        GROUP BY M.BRANCHID, M.ITEMID
+        SELECT BRANCHID, ITEMPRICEID, SUM(SoldQty) AS Sold, SUM(ReturnedQty) AS Returned,
+               SUM(SaleWOT) AS Billed, SUM(ReturnWOT) AS Refunded,
+               SUM(CONVERT(decimal(19,2),CONVERT(decimal(19,2),SoldQty)*COSTPRICEWOT)) AS SoldCost,
+               SUM(CONVERT(decimal(19,2),CONVERT(decimal(19,2),ReturnedQty)*COSTPRICEWOT)) AS ReturnedCost,
+               SUM(NetCostWOT) AS NetCost
+        FROM #DailySales
+        GROUP BY BRANCHID, ITEMPRICEID
     )
     MERGE #RegisterTotals AS T
-    USING SourceTotals AS S ON S.BRANCHID = T.BRANCHID AND S.ITEMID = T.ITEMID
-    WHEN MATCHED THEN
-        UPDATE SET BRANCHRETURNQUANTITY = S.QTY, BRANCHRETURNVALUE = S.VALUEWOT,
-            MISSINGBRANCHRETURNVALUE = S.MISSINGVALUE
-    WHEN NOT MATCHED BY TARGET THEN
-        INSERT (BRANCHID, ITEMID, BRANCHRETURNQUANTITY, BRANCHRETURNVALUE, MISSINGBRANCHRETURNVALUE)
-        VALUES (S.BRANCHID, S.ITEMID, S.QTY, S.VALUEWOT, S.MISSINGVALUE);
+    USING Sales AS S ON S.BRANCHID = T.BRANCHID AND S.ITEMPRICEID = T.ITEMPRICEID
+    WHEN MATCHED THEN UPDATE SET
+        SALEQUANTITY = S.Sold, SALEVALUE = S.Billed, SALECOSTVALUE = S.SoldCost,
+        CUSTOMERRETURNQUANTITY = S.Returned, CUSTOMERRETURNVALUE = S.ReturnedCost,
+        CUSTOMERRETURNATSALEVALUE = S.Refunded, NETCOST = S.NetCost
+    WHEN NOT MATCHED THEN
+        INSERT (BRANCHID,ITEMPRICEID,SALEQUANTITY,SALEVALUE,SALECOSTVALUE,CUSTOMERRETURNQUANTITY,
+                CUSTOMERRETURNVALUE,CUSTOMERRETURNATSALEVALUE,NETCOST)
+        VALUES (S.BRANCHID,S.ITEMPRICEID,S.Sold,S.Billed,S.SoldCost,S.Returned,S.ReturnedCost,S.Refunded,S.NetCost);
 
-    DROP TABLE #RegisterBranchReturn;
+    IF @ReportType = 'B'
+    BEGIN
+        SELECT B.BRANCHID, BRD.ITEMPRICEID, BR.UPDATEDDATE AS POSTEDDATE,
+            ISNULL(BRD.QUANTITY, 0) AS QUANTITY, ISNULL(BRD.WEIGHTINKGS, 0) AS WEIGHTINKGS
+        INTO #RegisterBranchReturn
+        FROM dbo.POS_BREFUND BR
+        INNER JOIN #SelectedBranch B ON B.BRANCHID = BR.BRANCHID
+        INNER JOIN dbo.POS_BREFUNDDETAIL BRD ON BRD.BRID = BR.BRID
+        WHERE BR.STATUS = 1 AND BRD.REASONID <> 5 AND BR.DELETEDDATE IS NULL AND BRD.DELETEDDATE IS NULL
+            AND BR.UPDATEDDATE >= @FromDate AND BR.UPDATEDDATE < @EndExclusive
+        OPTION (RECOMPILE);
+
+        ;WITH MonthlyTotals AS
+        (
+            SELECT S.BRANCHID, P.ITEMPRICEID, M.COSTMONTH,
+                CONVERT(decimal(19, 2), SUM(Q.QTY)) AS QTY
+            FROM #RegisterBranchReturn S
+            INNER JOIN #SelectedPrice P ON P.ITEMPRICEID = S.ITEMPRICEID
+            CROSS APPLY (VALUES (CONVERT(decimal(19, 2), CASE WHEN P.ISOPENITEM = 1 THEN S.WEIGHTINKGS ELSE S.QUANTITY END))) Q(QTY)
+            CROSS APPLY (VALUES (DATEFROMPARTS(YEAR(S.POSTEDDATE), MONTH(S.POSTEDDATE), 1))) M(COSTMONTH)
+            GROUP BY S.BRANCHID, P.ITEMPRICEID, M.COSTMONTH
+        ),
+        SourceTotals AS
+        (
+            SELECT M.BRANCHID, M.ITEMPRICEID, SUM(M.QTY) AS QTY,
+                SUM(M.QTY * C.COSTPRICEWOT) AS VALUEWOT,
+                MAX(CASE WHEN M.QTY <> 0 AND C.COSTPRICEWOT IS NULL THEN 1 ELSE 0 END) AS MISSINGVALUE
+            FROM MonthlyTotals M
+            LEFT JOIN #RegisterCost C ON C.ITEMPRICEID = M.ITEMPRICEID AND C.COSTMONTH = M.COSTMONTH
+            GROUP BY M.BRANCHID, M.ITEMPRICEID
+        )
+        MERGE #RegisterTotals AS T
+        USING SourceTotals AS S ON S.BRANCHID = T.BRANCHID AND S.ITEMPRICEID = T.ITEMPRICEID
+        WHEN MATCHED THEN
+            UPDATE SET BRANCHRETURNQUANTITY = S.QTY, BRANCHRETURNVALUE = S.VALUEWOT,
+                MISSINGBRANCHRETURNVALUE = S.MISSINGVALUE
+        WHEN NOT MATCHED BY TARGET THEN
+            INSERT (BRANCHID, ITEMPRICEID, BRANCHRETURNQUANTITY, BRANCHRETURNVALUE, MISSINGBRANCHRETURNVALUE)
+            VALUES (S.BRANCHID, S.ITEMPRICEID, S.QTY, S.VALUEWOT, S.MISSINGVALUE);
+
+        DROP TABLE #RegisterBranchReturn;
+    END
+    ELSE
+    BEGIN
+        -- Accepted branch returns add stock at the destination, including parent SKU conversion.
+        ;WITH ReceivedReturns AS
+        (
+            SELECT
+                ROR.LOCATIONTOMOVESTOCK AS BRANCHID,
+                PIP.ITEMPRICEID,
+                BR.ACCEPTEDDATE AS POSTEDDATE,
+                SUM(CASE WHEN P.ISOPENITEM = 1 THEN ISNULL(BRD.WEIGHTINKGS, 0) ELSE ISNULL(BRD.QUANTITY, 0) END) AS QTY
+            FROM POS_BREFUND BR
+                INNER JOIN POS_BREFUNDDETAIL BRD ON BRD.BRID = BR.BRID
+                INNER JOIN REASONFORREFUND ROR ON ROR.REASONID = BRD.REASONID
+                INNER JOIN ITEMPRICE IP ON IP.ITEMPRICEID = BRD.ITEMPRICEID
+                INNER JOIN ITEMPRICE PIP ON PIP.ITEMPRICEID = ISNULL(IP.PARENTITEMPRICEID, IP.ITEMPRICEID)
+                INNER JOIN ITEMCODE IC ON IC.ITEMCODEID = IP.ITEMCODEID
+                INNER JOIN ITEM I ON I.ITEMID = IC.ITEMID
+                INNER JOIN #SelectedBranch AS SelectedBranch ON SelectedBranch.BRANCHID = ROR.LOCATIONTOMOVESTOCK
+                INNER JOIN #SelectedPrice AS P ON P.ITEMPRICEID = PIP.ITEMPRICEID
+            WHERE ISNULL(BR.STATUS, 0) = 1
+                AND ISNULL(BR.IsAccepted, 0) = 1
+                AND BR.DELETEDDATE IS NULL
+                AND BRD.DELETEDDATE IS NULL
+                AND BRD.REASONID <> 5
+                AND (I.PARENTITEMID IS NULL OR ISNULL(I.ISOPENITEM, 0) = 1 OR ISNULL(ROR.MERGETOPARENT, 0) = 0)
+                AND BR.ACCEPTEDDATE >= @FromDate
+                AND BR.ACCEPTEDDATE < @EndExclusive
+            GROUP BY ROR.LOCATIONTOMOVESTOCK, PIP.ITEMPRICEID, BR.ACCEPTEDDATE
+            UNION ALL
+            SELECT
+                ROR.LOCATIONTOMOVESTOCK AS BRANCHID,
+                PARENTIP.ITEMPRICEID,
+                BR.ACCEPTEDDATE AS POSTEDDATE,
+                SUM(ISNULL(BRD.QUANTITY, 0) * ISNULL(U.MULTIPLIER, 0)) AS QTY
+            FROM POS_BREFUND BR
+                INNER JOIN POS_BREFUNDDETAIL BRD ON BRD.BRID = BR.BRID
+                INNER JOIN REASONFORREFUND ROR ON ROR.REASONID = BRD.REASONID AND ISNULL(ROR.MERGETOPARENT, 0) = 1
+                INNER JOIN ITEMPRICE IP ON IP.ITEMPRICEID = BRD.ITEMPRICEID
+                INNER JOIN ITEMCODE IC ON IC.ITEMCODEID = IP.ITEMCODEID
+                INNER JOIN ITEM I ON I.ITEMID = IC.ITEMID
+                INNER JOIN ITEM PITEM ON PITEM.ITEMID = I.PARENTITEMID
+                -- Credit a converted return once. Prefer its recorded parent, then the
+                -- latest active root price, falling back to history for a retired parent.
+                CROSS APPLY (
+                    SELECT TOP (1) PP.ITEMPRICEID
+                    FROM dbo.ITEMCODE PIC
+                    JOIN dbo.ITEMPRICE PP ON PP.ITEMCODEID = PIC.ITEMCODEID
+                    WHERE PIC.ITEMID = PITEM.ITEMID AND ISNULL(PP.PARENTITEMPRICEID,0) = 0
+                    ORDER BY CASE WHEN PP.ITEMPRICEID = IP.PARENTITEMPRICEID THEN 0
+                                  WHEN PP.DELETEDDATE IS NULL THEN 1 ELSE 2 END, PP.ITEMPRICEID DESC
+                ) PARENTIP
+                LEFT JOIN UOM U ON U.UOMID = I.UOMID
+                INNER JOIN #SelectedBranch AS SelectedBranch ON SelectedBranch.BRANCHID = ROR.LOCATIONTOMOVESTOCK
+                INNER JOIN #SelectedPrice AS P ON P.ITEMPRICEID = PARENTIP.ITEMPRICEID
+            WHERE ISNULL(BR.STATUS, 0) = 1
+                AND ISNULL(BR.IsAccepted, 0) = 1
+                AND BR.DELETEDDATE IS NULL
+                AND BRD.DELETEDDATE IS NULL
+                AND BRD.REASONID <> 5
+                AND I.PARENTITEMID IS NOT NULL
+                AND ISNULL(I.ISOPENITEM, 0) = 0
+                AND BR.ACCEPTEDDATE >= @FromDate
+                AND BR.ACCEPTEDDATE < @EndExclusive
+            GROUP BY ROR.LOCATIONTOMOVESTOCK, PARENTIP.ITEMPRICEID, BR.ACCEPTEDDATE
+        ),
+        MonthlyTotals AS
+        (
+            SELECT R.BRANCHID, P.ITEMPRICEID, M.COSTMONTH,
+                CONVERT(decimal(19, 2), SUM(CONVERT(decimal(18, 2), R.QTY))) AS QTY
+            FROM ReceivedReturns AS R
+            INNER JOIN #SelectedPrice AS P ON P.ITEMPRICEID = R.ITEMPRICEID
+            CROSS APPLY (VALUES (DATEFROMPARTS(YEAR(R.POSTEDDATE), MONTH(R.POSTEDDATE), 1))) AS M(COSTMONTH)
+            GROUP BY R.BRANCHID, P.ITEMPRICEID, M.COSTMONTH
+        ),
+        SourceTotals AS
+        (
+            SELECT M.BRANCHID, M.ITEMPRICEID, SUM(M.QTY) AS QTY,
+                SUM(M.QTY * C.COSTPRICEWOT) AS VALUEWOT,
+                MAX(CASE WHEN M.QTY <> 0 AND C.COSTPRICEWOT IS NULL THEN 1 ELSE 0 END) AS MISSINGVALUE
+            FROM MonthlyTotals M
+            LEFT JOIN #RegisterCost C ON C.ITEMPRICEID = M.ITEMPRICEID AND C.COSTMONTH = M.COSTMONTH
+            GROUP BY M.BRANCHID, M.ITEMPRICEID
+        )
+        MERGE #RegisterTotals AS T
+        USING SourceTotals AS S ON S.BRANCHID = T.BRANCHID AND S.ITEMPRICEID = T.ITEMPRICEID
+        WHEN MATCHED THEN
+            UPDATE SET BRANCHRETURNQUANTITY = S.QTY, BRANCHRETURNVALUE = S.VALUEWOT,
+                MISSINGBRANCHRETURNVALUE = S.MISSINGVALUE
+        WHEN NOT MATCHED BY TARGET THEN
+            INSERT (BRANCHID, ITEMPRICEID, BRANCHRETURNQUANTITY, BRANCHRETURNVALUE, MISSINGBRANCHRETURNVALUE)
+            VALUES (S.BRANCHID, S.ITEMPRICEID, S.QTY, S.VALUEWOT, S.MISSINGVALUE);
+    END;
 
     SELECT B.BRANCHID, ICP.ITEMPRICEID, SR.CNINITIATEDDATE AS POSTEDDATE,
         ISNULL(SRD.QUANTITY, 0) AS QUANTITY, ISNULL(SRD.WEIGHTINKGS, 0) AS WEIGHTINKGS
     INTO #RegisterSupplierReturn
     FROM dbo.SUPPLIERRETURNS SR
-    INNER JOIN #RegisterBranch B ON B.BRANCHID = SR.BRANCHID
+    INNER JOIN #SelectedBranch B ON B.BRANCHID = SR.BRANCHID
     INNER JOIN dbo.SUPPLIERRETURNSDETAIL SRD ON SRD.SUPPLIERRETURNSID = SR.SUPPLIERRETURNSID
     INNER JOIN dbo.ITEMCOSTPRICE ICP ON ICP.ITEMCOSTPRICEID = SRD.ITEMCOSTPRICEID
     WHERE SR.DELETEDDATE IS NULL AND SRD.DELETEDDATE IS NULL
@@ -35125,31 +35536,31 @@ BEGIN
 
     ;WITH MonthlyTotals AS
     (
-        SELECT S.BRANCHID, P.ITEMID, M.COSTMONTH,
+        SELECT S.BRANCHID, P.ITEMPRICEID, M.COSTMONTH,
             CONVERT(decimal(19, 2), SUM(Q.QTY)) AS QTY
         FROM #RegisterSupplierReturn S
-        INNER JOIN #RegisterPrice P ON P.ITEMPRICEID = S.ITEMPRICEID
+        INNER JOIN #SelectedPrice P ON P.ITEMPRICEID = S.ITEMPRICEID
         CROSS APPLY (VALUES (CONVERT(decimal(19, 2), CASE WHEN P.ISOPENITEM = 1 THEN S.WEIGHTINKGS ELSE S.QUANTITY END))) Q(QTY)
         CROSS APPLY (VALUES (DATEFROMPARTS(YEAR(S.POSTEDDATE), MONTH(S.POSTEDDATE), 1))) M(COSTMONTH)
-        GROUP BY S.BRANCHID, P.ITEMID, M.COSTMONTH
+        GROUP BY S.BRANCHID, P.ITEMPRICEID, M.COSTMONTH
     ),
     SourceTotals AS
     (
-        SELECT M.BRANCHID, M.ITEMID, SUM(M.QTY) AS QTY,
+        SELECT M.BRANCHID, M.ITEMPRICEID, SUM(M.QTY) AS QTY,
             SUM(M.QTY * C.COSTPRICEWOT) AS VALUEWOT,
             MAX(CASE WHEN M.QTY <> 0 AND C.COSTPRICEWOT IS NULL THEN 1 ELSE 0 END) AS MISSINGVALUE
         FROM MonthlyTotals M
-        LEFT JOIN #RegisterCost C ON C.ITEMID = M.ITEMID AND C.COSTMONTH = M.COSTMONTH
-        GROUP BY M.BRANCHID, M.ITEMID
+        LEFT JOIN #RegisterCost C ON C.ITEMPRICEID = M.ITEMPRICEID AND C.COSTMONTH = M.COSTMONTH
+        GROUP BY M.BRANCHID, M.ITEMPRICEID
     )
     MERGE #RegisterTotals AS T
-    USING SourceTotals AS S ON S.BRANCHID = T.BRANCHID AND S.ITEMID = T.ITEMID
+    USING SourceTotals AS S ON S.BRANCHID = T.BRANCHID AND S.ITEMPRICEID = T.ITEMPRICEID
     WHEN MATCHED THEN
         UPDATE SET SUPPLIERRETURNQUANTITY = S.QTY, SUPPLIERRETURNVALUE = S.VALUEWOT,
             MISSINGSUPPLIERRETURNVALUE = S.MISSINGVALUE
     WHEN NOT MATCHED BY TARGET THEN
-        INSERT (BRANCHID, ITEMID, SUPPLIERRETURNQUANTITY, SUPPLIERRETURNVALUE, MISSINGSUPPLIERRETURNVALUE)
-        VALUES (S.BRANCHID, S.ITEMID, S.QTY, S.VALUEWOT, S.MISSINGVALUE);
+        INSERT (BRANCHID, ITEMPRICEID, SUPPLIERRETURNQUANTITY, SUPPLIERRETURNVALUE, MISSINGSUPPLIERRETURNVALUE)
+        VALUES (S.BRANCHID, S.ITEMPRICEID, S.QTY, S.VALUEWOT, S.MISSINGVALUE);
 
     DROP TABLE #RegisterSupplierReturn;
 
@@ -35158,49 +35569,98 @@ BEGIN
         ISNULL(SA.WEIGHTINKGS, 0) - ISNULL(SA.PREVWEIGHTINKGS, 0) AS WEIGHTINKGS
     INTO #RegisterAdjustment
     FROM dbo.STOCKADJUSTMENT SA
-    INNER JOIN #RegisterBranch B ON B.BRANCHID = SA.BRANCHID
+    INNER JOIN #SelectedBranch B ON B.BRANCHID = SA.BRANCHID
     WHERE SA.CREATEDDATE >= @FromDate AND SA.CREATEDDATE < @EndExclusive
     OPTION (RECOMPILE);
 
     ;WITH MonthlyTotals AS
     (
-        SELECT S.BRANCHID, P.ITEMID, M.COSTMONTH, D.ISINCREASE,
+        SELECT S.BRANCHID, P.ITEMPRICEID, M.COSTMONTH, D.ISINCREASE,
             CONVERT(decimal(19, 2), SUM(ABS(Q.QTY))) AS QTY
         FROM #RegisterAdjustment S
-        INNER JOIN #RegisterPrice P ON P.ITEMPRICEID = S.ITEMPRICEID
+        INNER JOIN #SelectedPrice P ON P.ITEMPRICEID = S.ITEMPRICEID
         CROSS APPLY (VALUES (CONVERT(decimal(19, 2), CASE WHEN P.ISOPENITEM = 1 THEN S.WEIGHTINKGS ELSE S.QUANTITY END))) Q(QTY)
         CROSS APPLY (VALUES (DATEFROMPARTS(YEAR(S.POSTEDDATE), MONTH(S.POSTEDDATE), 1))) M(COSTMONTH)
         CROSS APPLY (VALUES (CASE WHEN Q.QTY > 0 THEN 1 ELSE 0 END)) D(ISINCREASE)
         WHERE Q.QTY <> 0
-        GROUP BY S.BRANCHID, P.ITEMID, M.COSTMONTH, D.ISINCREASE
+        GROUP BY S.BRANCHID, P.ITEMPRICEID, M.COSTMONTH, D.ISINCREASE
     ),
     SourceTotals AS
     (
-        SELECT M.BRANCHID, M.ITEMID,
+        SELECT M.BRANCHID, M.ITEMPRICEID,
             SUM(CASE WHEN M.ISINCREASE = 1 THEN M.QTY ELSE -M.QTY END) AS QTY,
             SUM(CASE WHEN M.ISINCREASE = 1 THEN M.QTY * C.COSTPRICEWOT
                 ELSE -M.QTY * C.COSTPRICEWOT END) AS VALUEWOT,
             MAX(CASE WHEN C.COSTPRICEWOT IS NULL THEN 1 ELSE 0 END) AS MISSINGVALUE
         FROM MonthlyTotals M
-        LEFT JOIN #RegisterCost C ON C.ITEMID = M.ITEMID AND C.COSTMONTH = M.COSTMONTH
-        GROUP BY M.BRANCHID, M.ITEMID
+        LEFT JOIN #RegisterCost C ON C.ITEMPRICEID = M.ITEMPRICEID AND C.COSTMONTH = M.COSTMONTH
+        GROUP BY M.BRANCHID, M.ITEMPRICEID
     )
     MERGE #RegisterTotals AS T
-    USING SourceTotals AS S ON S.BRANCHID = T.BRANCHID AND S.ITEMID = T.ITEMID
+    USING SourceTotals AS S ON S.BRANCHID = T.BRANCHID AND S.ITEMPRICEID = T.ITEMPRICEID
     WHEN MATCHED THEN
         UPDATE SET STOCKADJUSTMENTQUANTITY = S.QTY, STOCKADJUSTMENTVALUE = S.VALUEWOT,
             MISSINGSTOCKADJUSTMENTVALUE = S.MISSINGVALUE
     WHEN NOT MATCHED BY TARGET THEN
-        INSERT (BRANCHID, ITEMID, STOCKADJUSTMENTQUANTITY, STOCKADJUSTMENTVALUE, MISSINGSTOCKADJUSTMENTVALUE)
-        VALUES (S.BRANCHID, S.ITEMID, S.QTY, S.VALUEWOT, S.MISSINGVALUE);
+        INSERT (BRANCHID, ITEMPRICEID, STOCKADJUSTMENTQUANTITY, STOCKADJUSTMENTVALUE, MISSINGSTOCKADJUSTMENTVALUE)
+        VALUES (S.BRANCHID, S.ITEMPRICEID, S.QTY, S.VALUEWOT, S.MISSINGVALUE);
 
     DROP TABLE #RegisterAdjustment;
 
+    -- Price each closing balance using the closing month, even when the SKU nets to zero.
+    ;WITH BySku AS
+    (
+        SELECT T.BRANCHID, P.ITEMID,
+            SUM(ISNULL(O.CURRENTSTOCK,0)) AS OpeningQty,
+            SUM(ISNULL(O.OpeningValue,0)) AS OpeningValue,
+            SUM(ISNULL(C.CURRENTSTOCK,0)) AS SnapshotQty,
+            SUM(Q.Balance) AS ClosingQty,
+            SUM(Q.Balance * ISNULL(CP.COSTPRICEWOT,0)) AS ClosingValue,
+            SUM(T.NETCOST) AS NetCost,
+            SUM(T.PURCHASEQUANTITY) AS PURCHASEQUANTITY,
+            SUM(T.PURCHASEVALUE) AS PURCHASEVALUE,
+            MAX(T.MISSINGPURCHASEVALUE) AS MISSINGPURCHASEVALUE,
+            SUM(T.PURCHASECOSTVALUE) AS PURCHASECOSTVALUE,
+            MAX(T.MISSINGPURCHASECOST) AS MISSINGPURCHASECOST,
+            SUM(T.DISPATCHINQUANTITY) AS DISPATCHINQUANTITY,
+            SUM(T.DISPATCHINVALUE) AS DISPATCHINVALUE,
+            MAX(T.MISSINGDISPATCHINVALUE) AS MISSINGDISPATCHINVALUE,
+            SUM(T.DISPATCHOUTQUANTITY) AS DISPATCHOUTQUANTITY,
+            SUM(T.DISPATCHOUTVALUE) AS DISPATCHOUTVALUE,
+            MAX(T.MISSINGDISPATCHOUTVALUE) AS MISSINGDISPATCHOUTVALUE,
+            SUM(T.SALEQUANTITY) AS SALEQUANTITY,
+            SUM(T.SALEVALUE) AS SALEVALUE,
+            SUM(T.SALECOSTVALUE) AS SALECOSTVALUE,
+            SUM(T.CUSTOMERRETURNQUANTITY) AS CUSTOMERRETURNQUANTITY,
+            SUM(T.CUSTOMERRETURNVALUE) AS CUSTOMERRETURNVALUE,
+            SUM(T.CUSTOMERRETURNATSALEVALUE) AS CUSTOMERRETURNATSALEVALUE,
+            SUM(T.BRANCHRETURNQUANTITY) AS BRANCHRETURNQUANTITY,
+            SUM(T.BRANCHRETURNVALUE) AS BRANCHRETURNVALUE,
+            MAX(T.MISSINGBRANCHRETURNVALUE) AS MISSINGBRANCHRETURNVALUE,
+            SUM(T.SUPPLIERRETURNQUANTITY) AS SUPPLIERRETURNQUANTITY,
+            SUM(T.SUPPLIERRETURNVALUE) AS SUPPLIERRETURNVALUE,
+            MAX(T.MISSINGSUPPLIERRETURNVALUE) AS MISSINGSUPPLIERRETURNVALUE,
+            SUM(T.STOCKADJUSTMENTQUANTITY) AS STOCKADJUSTMENTQUANTITY,
+            SUM(T.STOCKADJUSTMENTVALUE) AS STOCKADJUSTMENTVALUE,
+            MAX(T.MISSINGSTOCKADJUSTMENTVALUE) AS MISSINGSTOCKADJUSTMENTVALUE
+        FROM #RegisterTotals T
+        JOIN #SelectedPrice P ON P.ITEMPRICEID = T.ITEMPRICEID
+        LEFT JOIN #RegisterOpening O ON O.BRANCHID = T.BRANCHID AND O.ITEMPRICEID = T.ITEMPRICEID
+        LEFT JOIN #RegisterClosing C ON C.BRANCHID = T.BRANCHID AND C.ITEMPRICEID = T.ITEMPRICEID
+        LEFT JOIN #RegisterCost CP ON CP.ITEMPRICEID = T.ITEMPRICEID AND CP.COSTMONTH = @ClosingCostMonth
+        CROSS APPLY (
+            SELECT CONVERT(decimal(19,2), SUM(M.Qty)) AS Balance
+            FROM (VALUES (ISNULL(O.CURRENTSTOCK,0)),(T.PURCHASEQUANTITY),(T.DISPATCHINQUANTITY),
+                (-T.DISPATCHOUTQUANTITY),(-T.SALEQUANTITY),(T.CUSTOMERRETURNQUANTITY),
+                (CASE WHEN @ReportType = 'B' THEN -T.BRANCHRETURNQUANTITY ELSE T.BRANCHRETURNQUANTITY END),(-T.SUPPLIERRETURNQUANTITY),(T.STOCKADJUSTMENTQUANTITY)) M(Qty)
+        ) Q
+        GROUP BY T.BRANCHID, P.ITEMID
+    )
+
     SELECT B.BRANCHNAME, I.SKUCODE, I.ITEMNAME,
         CASE WHEN I.ISOPENITEM = 1 THEN 'kg' ELSE 'Qty' END AS STOCKUNIT,
-        ISNULL(O.CURRENTSTOCK, 0) AS OPENINGQUANTITY,
-        CONVERT(decimal(19, 2), CASE WHEN O.CURRENTSTOCK IS NULL THEN 0
-            ELSE O.CURRENTSTOCK * O.AVGCOSTPRICEWOT END) AS OPENINGVALUE,
+        T.OpeningQty AS OPENINGQUANTITY,
+        CONVERT(decimal(19,2),T.OpeningValue) AS OPENINGVALUE,
         ISNULL(T.PURCHASEQUANTITY, 0) AS PURCHASEQUANTITY,
         CONVERT(decimal(19, 2), CASE WHEN T.MISSINGPURCHASECOST = 0 THEN ISNULL(T.PURCHASECOSTVALUE, 0) END) AS PURCHASECOSTVALUE,
         ISNULL(T.DISPATCHINQUANTITY, 0) AS DISPATCHINQUANTITY,
@@ -35209,10 +35669,9 @@ BEGIN
         CONVERT(decimal(19, 2), CASE WHEN ISNULL(T.MISSINGBRANCHRETURNVALUE, 0) = 0
             THEN ISNULL(T.BRANCHRETURNVALUE, 0) END) AS BRANCHRETURNVALUE,
         ISNULL(T.SALEQUANTITY, 0) AS SALEQUANTITY,
-        CONVERT(decimal(19, 2), CASE WHEN T.MISSINGSALECOST = 0 THEN ISNULL(T.SALECOSTVALUE, 0) END) AS SALECOSTVALUE,
+        CONVERT(decimal(19,2),ISNULL(T.SALECOSTVALUE,0)) AS SALECOSTVALUE,
         ISNULL(T.CUSTOMERRETURNQUANTITY, 0) AS CUSTOMERRETURNQUANTITY,
-        CONVERT(decimal(19, 2), CASE WHEN ISNULL(T.MISSINGCUSTOMERRETURNVALUE, 0) = 0
-            THEN ISNULL(T.CUSTOMERRETURNVALUE, 0) END) AS CUSTOMERRETURNVALUE,
+        CONVERT(decimal(19, 2), ISNULL(T.CUSTOMERRETURNVALUE,0)) AS CUSTOMERRETURNVALUE,
         ISNULL(T.SUPPLIERRETURNQUANTITY, 0) AS SUPPLIERRETURNQUANTITY,
         CONVERT(decimal(19, 2), CASE WHEN ISNULL(T.MISSINGSUPPLIERRETURNVALUE, 0) = 0
             THEN ISNULL(T.SUPPLIERRETURNVALUE, 0) END) AS SUPPLIERRETURNVALUE,
@@ -35220,14 +35679,12 @@ BEGIN
         CONVERT(decimal(19, 2), CASE WHEN ISNULL(T.MISSINGSTOCKADJUSTMENTVALUE, 0) = 0
             THEN ISNULL(T.STOCKADJUSTMENTVALUE, 0) END) AS STOCKADJUSTMENTVALUE,
         CONVERT(decimal(19, 2), CASE WHEN ISNULL(T.MISSINGPURCHASEVALUE, 0) = 0 THEN ISNULL(T.PURCHASEVALUE, 0) END) AS PURCHASEVALUE,
-        CONVERT(decimal(19, 2), CASE WHEN ISNULL(T.MISSINGSALEVALUE, 0) = 0 THEN ISNULL(T.SALEVALUE, 0) END) AS SALEVALUE,
-        Q.CALCULATEDCLOSINGQUANTITY,
-        CONVERT(decimal(19, 2), CASE WHEN Q.CALCULATEDCLOSINGQUANTITY = 0 THEN 0
-            ELSE Q.CALCULATEDCLOSINGQUANTITY * CP.COSTPRICEWOT END) AS CLOSINGVALUE,
-        CASE WHEN @IncludeClosingSnapshot = 1 THEN ISNULL(C.CURRENTSTOCK, 0) END AS CLOSINGQUANTITY,
-        -- A physical count can reset a balance without creating a transaction.
-        CASE WHEN @IncludeClosingSnapshot = 1 THEN
-            ISNULL(C.CURRENTSTOCK, 0) - Q.CALCULATEDCLOSINGQUANTITY END AS RECONCILIATIONQUANTITY,
+        CONVERT(decimal(19, 2), ISNULL(T.SALEVALUE,0)) AS SALEVALUE,
+        T.ClosingQty AS CALCULATEDCLOSINGQUANTITY,
+        CONVERT(decimal(19,2),T.ClosingValue) AS CLOSINGVALUE,
+        CASE WHEN @IncludeClosingSnapshot = 1 THEN T.SnapshotQty END AS CLOSINGQUANTITY,
+        CASE WHEN @IncludeClosingSnapshot = 1 THEN CONVERT(decimal(19,2),T.SnapshotQty)
+            - CONVERT(decimal(19,2),T.ClosingQty) END AS RECONCILIATIONQUANTITY,
         CONVERT(decimal(19, 2), CONVERT(decimal(19, 2), T.SALEQUANTITY)
             - CONVERT(decimal(19, 2), T.CUSTOMERRETURNQUANTITY)) AS NETSALEQUANTITY,
         V.NETSALEVALUEWOT, V.NETCOSTVALUEWOT,
@@ -35236,36 +35693,36 @@ BEGIN
         I.HSNCODE, G.GSTCODE,
         ISNULL(T.DISPATCHOUTQUANTITY, 0) AS DISPATCHOUTQUANTITY,
         CONVERT(decimal(19, 2), CASE WHEN ISNULL(T.MISSINGDISPATCHOUTVALUE, 0) = 0 THEN ISNULL(T.DISPATCHOUTVALUE, 0) END) AS DISPATCHOUTVALUE
-    FROM #RegisterTotals T
-    INNER JOIN #RegisterBranch B ON B.BRANCHID = T.BRANCHID
+    FROM BySku T
+    INNER JOIN #SelectedBranch B ON B.BRANCHID = T.BRANCHID
     INNER JOIN #RegisterItem I ON I.ITEMID = T.ITEMID
     LEFT JOIN dbo.GSTDETAIL G ON G.GSTID = I.GSTID AND G.DELETEDDATE IS NULL
-    LEFT JOIN #RegisterOpening O ON O.BRANCHID = T.BRANCHID AND O.ITEMID = T.ITEMID
-    LEFT JOIN #RegisterClosing C ON C.BRANCHID = T.BRANCHID AND C.ITEMID = T.ITEMID
-    LEFT JOIN #RegisterCost CP ON CP.ITEMID = T.ITEMID AND CP.COSTMONTH = @ClosingCostMonth
-    CROSS APPLY
-    (
-        SELECT CONVERT(decimal(19, 2), SUM(M.QTY)) AS NETMOVEMENT
-        FROM (VALUES (T.PURCHASEQUANTITY), (T.DISPATCHINQUANTITY), (-T.DISPATCHOUTQUANTITY),
-            (-T.SALEQUANTITY), (T.CUSTOMERRETURNQUANTITY), (-T.BRANCHRETURNQUANTITY),
-            (-T.SUPPLIERRETURNQUANTITY), (T.STOCKADJUSTMENTQUANTITY)) M(QTY)
-    ) N
-    CROSS APPLY
-    (
-        SELECT ISNULL(O.CURRENTSTOCK, 0) + N.NETMOVEMENT AS CALCULATEDCLOSINGQUANTITY
-    ) Q
     CROSS APPLY
     (
         SELECT
-            CONVERT(decimal(19, 2), CASE WHEN T.MISSINGSALEVALUE = 0 AND T.MISSINGCUSTOMERRETURNATSALEVALUE = 0
-                THEN CONVERT(decimal(28, 6), ISNULL(T.SALEVALUE, 0))
-                   - CONVERT(decimal(28, 6), ISNULL(T.CUSTOMERRETURNATSALEVALUE, 0)) END) AS NETSALEVALUEWOT,
-            CONVERT(decimal(19, 2), CASE WHEN T.MISSINGSALECOST = 0 AND T.MISSINGCUSTOMERRETURNVALUE = 0
-                THEN CONVERT(decimal(28, 6), ISNULL(T.SALECOSTVALUE, 0))
-                   - CONVERT(decimal(28, 6), ISNULL(T.CUSTOMERRETURNVALUE, 0)) END) AS NETCOSTVALUEWOT
+            CONVERT(decimal(19, 2), CONVERT(decimal(28, 6), ISNULL(T.SALEVALUE, 0))
+                   - CONVERT(decimal(28, 6), ISNULL(T.CUSTOMERRETURNATSALEVALUE, 0))) AS NETSALEVALUEWOT,
+            CONVERT(decimal(19,2), CASE WHEN T.SALEQUANTITY = 0 AND T.CUSTOMERRETURNQUANTITY = 0
+                THEN ISNULL(T.NetCost,0) ELSE T.NetCost END) AS NETCOSTVALUEWOT
     ) V
-    CROSS APPLY (VALUES (V.NETSALEVALUEWOT - V.NETCOSTVALUEWOT)) Gp(GROSSPROFIT)
+    CROSS APPLY (VALUES (V.NETSALEVALUEWOT - ISNULL(V.NETCOSTVALUEWOT,0))) Gp(GROSSPROFIT)
     ORDER BY B.BRANCHNAME, I.ITEMNAME, I.SKUCODE;
+END;
+GO
+
+CREATE OR ALTER PROCEDURE [dbo].[USP_RPT_STOCK_REGISTER_BRANCH_V2]
+    @FromDate date,
+    @ToDate date,
+    @BranchID nvarchar(1000),
+    @ItemID int = 0,
+    @CategoryID varchar(500) = '',
+    @IncludeClosingSnapshot bit = 0
+AS
+BEGIN
+    SET NOCOUNT ON;
+    EXEC dbo.USP_RPT_STOCK_REGISTER_CORE_V2
+        @FromDate=@FromDate, @ToDate=@ToDate, @ReportType='B', @BranchID=@BranchID,
+        @ItemID=@ItemID, @CategoryID=@CategoryID, @IncludeClosingSnapshot=@IncludeClosingSnapshot;
 END;
 GO
 /****** Object:  StoredProcedure [dbo].[USP_RPT_STOCKADJUSTMENT]    Script Date: 05-12-2026 14:29:20 ******/
@@ -43512,6 +43969,27 @@ BEGIN
     ) V
     CROSS APPLY (VALUES (V.NETSALEVALUEWOT - V.NETCOSTVALUEWOT)) Gp(GROSSPROFIT)
     ORDER BY B.BRANCHNAME, I.ITEMNAME, I.SKUCODE;
+END;
+GO
+
+CREATE OR ALTER PROCEDURE [dbo].[USP_RPT_STOCK_REGISTER_LOCATION_V2]
+    @FromDate date,
+    @ToDate date,
+    @ReportType char(1),
+    @ItemID int = 0,
+    @CategoryID varchar(500) = '',
+    @IncludeClosingSnapshot bit = 0
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    IF @ReportType IS NULL OR @ReportType NOT IN ('W','D')
+        THROW 50124, 'Select Warehouse or Damage & Wastage for this Stock Register.', 1;
+
+    DECLARE @BranchID nvarchar(1000) = CASE WHEN @ReportType='W' THEN N'45' ELSE N'100' END;
+    EXEC dbo.USP_RPT_STOCK_REGISTER_CORE_V2
+        @FromDate=@FromDate, @ToDate=@ToDate, @ReportType=@ReportType, @BranchID=@BranchID,
+        @ItemID=@ItemID, @CategoryID=@CategoryID, @IncludeClosingSnapshot=@IncludeClosingSnapshot;
 END;
 GO
 

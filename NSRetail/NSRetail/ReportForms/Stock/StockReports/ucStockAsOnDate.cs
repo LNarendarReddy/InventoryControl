@@ -33,6 +33,9 @@ namespace NSRetail.ReportForms.Stock.StockReports
             InitializeComponent();
             this.procedureName = procedureName;
             this.reportType = reportType;
+            // Warehouse-only categories are part of location stock and register totals.
+            if (reportType != StockAsOnDateReportType.Branch)
+                excludedCategory.Clear();
 
             Dictionary<string, string> columnHeaders = new Dictionary<string, string>
             {

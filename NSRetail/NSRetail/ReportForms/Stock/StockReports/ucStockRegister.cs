@@ -120,9 +120,8 @@ namespace NSRetail.ReportForms.Stock.StockReports
             }
             else
             {
-                procedureName = "USP_RPT_STOCK_REGISTER_LOCATION";
+                procedureName = "USP_RPT_STOCK_REGISTER_LOCATION_V2";
                 parameters["ReportType"] = reportType.ToString();
-                parameters["UseLegacySnapshot"] = false;
             }
 
             var reportData = GetReportData(procedureName, parameters);
