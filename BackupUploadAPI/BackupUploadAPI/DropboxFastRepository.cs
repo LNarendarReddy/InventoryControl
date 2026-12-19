@@ -1,4 +1,4 @@
-﻿using Dropbox.Api;
+using Dropbox.Api;
 using Dropbox.Api.Files;
 using System;
 using System.Collections.Generic;
@@ -19,26 +19,16 @@ namespace BackupUploadAPI
 
         private static readonly object ConsoleLock = new object();
 
-        public static async Task Upload(string localPath, string remotePath)
+        internal static DropboxClient OpenClient()
         {
             string key = Utility.Decrypt("rtvOKSkGkto9Vigl6T78F4J2Ho8QXn7nHabO9HG6qOxqIpuvr+QO1FllQLXioqEik4ToI0FA33hV67QJlRndoQJhSymVXUJuesAQF6AMIWQ=");
             string appId = Utility.Decrypt("VKWCC6efz906q5aWM/e6Wg==");
             string appValue = Utility.Decrypt("taKC2YKSWI77QcU6abVbCA==");
 
-            using (var client = new DropboxClient(key, appId, appValue))
-            {
-                string folder = (remotePath ?? "").Trim('/');
-                string fileName = Path.GetFileName(localPath);
-
-                string destination = string.IsNullOrEmpty(folder)
-                    ? "/" + fileName
-                    : "/" + folder + "/" + fileName;
-
-                await UploadFile(client, localPath, destination);
-            }
+            return new DropboxClient(key, appId, appValue);
         }
 
-        private static async Task UploadFile(DropboxClient client, string localPath, string remotePath)
+        internal static async Task UploadFile(DropboxClient client, string localPath, string remotePath)
         {
             var fileInfo = new FileInfo(localPath);
 
@@ -87,7 +77,7 @@ namespace BackupUploadAPI
 
             string sessionId = session.SessionId;
 
-            Console.WriteLine("Concurrent session started: " + sessionId);
+            Console.WriteLine("Concurrent session started");
 
             long uploadedBytes = 0;
 
