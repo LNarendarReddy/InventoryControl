@@ -459,7 +459,7 @@
             this.layoutControlGroup1.Location = new System.Drawing.Point(0, 0);
             this.layoutControlGroup1.Name = "layoutControlGroup1";
             this.layoutControlGroup1.Size = new System.Drawing.Size(793, 147);
-            this.layoutControlGroup1.Text = "`";
+            this.layoutControlGroup1.Text = "Deal Details";
             // 
             // layoutControlItem1
             // 

@@ -6,10 +6,39 @@ using System.Data.SqlClient;
 using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 
 namespace DataAccess
 {
+    public sealed class OfferValidationException : Exception
+    {
+        internal OfferValidationException(SqlException error) : base(FormatMessage(error.Message), error) { }
+
+        // Older Warehouse databases return the guidance and counts in one paragraph.
+        internal static string FormatMessage(string message)
+        {
+            if (message.Contains("\n")) return message;
+
+            Match parts = Regex.Match(message,
+                @"^(?<offer>.+ \(\d+\))\. (?<action>Branch assignment cancelled\.|This offer is assigned to branches\. Change cancelled\.) " +
+                @"(?<reason>.+) Buying items listed: (?<buy>\d+)\. Free items listed: (?<free>\d+)\. Free quantity: (?<qty>\d+|unset)\.$");
+            if (!parts.Success) return message;
+
+            var fields = parts.Groups;
+            string guidance = fields["reason"].Value
+                .Replace(" or set the free quantity to zero for a buying-only offer.",
+                    "." + Environment.NewLine + "For a buying-only offer, set the free quantity to zero.")
+                .Replace(". To switch to buying items only, ", "." + Environment.NewLine + "To switch to buying items only, ");
+
+            return string.Join(Environment.NewLine,
+                fields["offer"].Value, fields["action"].Value, "",
+                "Buying items listed: " + fields["buy"].Value,
+                "Free items listed: " + fields["free"].Value,
+                "Free quantity: " + fields["qty"].Value, "", guidance);
+        }
+    }
+
     public class OfferRepository
     {
         public DataTable GetOfferType(object BaseType = null)
@@ -227,6 +256,10 @@ namespace DataAccess
                         throw new Exception("Error while saivng offer");
                 }
             }
+            catch (SqlException ex) when (ex.Number == 51006)
+            {
+                throw new OfferValidationException(ex);
+            }
             catch (Exception ex)
             {
                 if (ex.Message.Contains("UC_OFFERCODE"))
@@ -306,6 +339,10 @@ namespace DataAccess
                     if (!int.TryParse(objreturn.ToString(), out OfferBranchID))
                         throw new Exception("Error while saivng offer branch");
                 }
+            }
+            catch (SqlException ex) when (ex.Number == 51006)
+            {
+                throw new OfferValidationException(ex);
             }
             catch (Exception ex)
             {
@@ -392,6 +429,10 @@ namespace DataAccess
                         throw new Exception("Error while saivng offer item");
                 }
             }
+            catch (SqlException ex) when (ex.Number == 51006)
+            {
+                throw new OfferValidationException(ex);
+            }
             catch (Exception ex)
             {
                 throw new Exception("Error While saving offer item", ex);
@@ -443,6 +484,10 @@ namespace DataAccess
                     if (rowsaffected <= 0)
                         throw new Exception("Error while deleting offer item");
                 }
+            }
+            catch (SqlException ex) when (ex.Number == 51006)
+            {
+                throw new OfferValidationException(ex);
             }
             catch (Exception ex)
             {

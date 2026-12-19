@@ -289,7 +289,7 @@
             // 
             this.gcDelete.AppearanceHeader.Options.UseTextOptions = true;
             this.gcDelete.AppearanceHeader.TextOptions.HAlignment = DevExpress.Utils.HorzAlignment.Center;
-            this.gcDelete.Caption = "Delete";
+            this.gcDelete.Caption = "Remove";
             this.gcDelete.ColumnEdit = this.btnDelete;
             this.gcDelete.MinWidth = 23;
             this.gcDelete.Name = "gcDelete";

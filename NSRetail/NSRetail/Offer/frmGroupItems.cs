@@ -36,28 +36,33 @@ namespace NSRetail
             isExcludeList = isExclude;
             gcItems.DataSource = dtItems = new OfferRepository().GetOfferItem(OfferID);
             chkIsFreeItem.Checked = false;
-            chkIsFreeItem.Enabled = !NOOfFreeItems.Equals(0) && OfferTypeId.Equals(1006);
+            chkIsFreeItem.Enabled = OfferTypeId.Equals(1006) && NOOfFreeItems != DBNull.Value && Convert.ToInt32(NOOfFreeItems) > 0;
             rgPriceBasedOn.Enabled = OfferTypeId.Equals(1006);
         }
 
         private void btnDelete_ButtonClick(object sender, DevExpress.XtraEditors.Controls.ButtonPressedEventArgs e)
         {
             if (gvItems.FocusedRowHandle < 0 ||
-                XtraMessageBox.Show("Are you sure to delete the offer?", "Delete Confirmation",
+                XtraMessageBox.Show("Remove this item from the offer?", "Delete Confirmation",
                 MessageBoxButtons.YesNo, MessageBoxIcon.Exclamation) != DialogResult.Yes)
                 return;
 
-            if (gvItems.FocusedRowHandle < 0) return;
-            new OfferRepository().DeleteOfferitem(gvItems.GetFocusedRowCellValue("OFFERITEMMAPID"), Utility.UserID);
-            gvItems.DeleteRow(gvItems.FocusedRowHandle);
+            try
+            {
+                new OfferRepository().DeleteOfferitem(gvItems.GetFocusedRowCellValue("OFFERITEMMAPID"), Utility.UserID);
+                gvItems.DeleteRow(gvItems.FocusedRowHandle);
+            }
+            catch (OfferValidationException ex)
+            {
+                XtraMessageBox.Show(ex.Message, "Offer configuration", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
         }
+
+        private int newItemMapId;
 
         private void gvItems_InitNewRow(object sender, DevExpress.XtraGrid.Views.Grid.InitNewRowEventArgs e)
         {
-            object itemCodeID = GetSelectedItemCodeID();
-            int OfferItemID = new OfferRepository().SaveOfferItem(0, OfferID,
-                itemCodeID, Utility.UserID, txtNoOfPieces.EditValue, BuildOfferItemConfigJson());
-            gvItems.SetRowCellValue(e.RowHandle, "OFFERITEMMAPID", OfferItemID);
+            gvItems.SetRowCellValue(e.RowHandle, "OFFERITEMMAPID", newItemMapId);
 
             SetSelectedItemGridValues(e.RowHandle);
             gvItems.SetRowCellValue(e.RowHandle, "NUMBEROFPIECES", txtNoOfPieces.EditValue);
@@ -77,17 +82,27 @@ namespace NSRetail
 
             if (!ValidateOfferItemConfig()) return;
 
+            if (!IsEditMode && GetExistingItemRowHandle() >= 0)
+            {
+                XtraMessageBox.Show("Item Already Exists!");
+                cmbItemCode.EditValue = null;
+                cmbItemCode.Focus();
+                return;
+            }
+
+            try
+            {
+                newItemMapId = new OfferRepository().SaveOfferItem(IsEditMode ? EditOfferItemMapID : 0,
+                    OfferID, GetSelectedItemCodeID(), Utility.UserID, txtNoOfPieces.EditValue, BuildOfferItemConfigJson());
+            }
+            catch (OfferValidationException ex)
+            {
+                XtraMessageBox.Show(ex.Message, "Offer configuration", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
             if (IsEditMode)
             {
-                object itemCodeID = GetSelectedItemCodeID();
-                new OfferRepository().SaveOfferItem(
-                    EditOfferItemMapID,
-                    OfferID,
-                    itemCodeID,
-                    Utility.UserID,
-                    txtNoOfPieces.EditValue,
-                    BuildOfferItemConfigJson());
-
                 SetSelectedItemGridValues(EditRowHandle);
                 gvItems.SetRowCellValue(EditRowHandle, "NUMBEROFPIECES", txtNoOfPieces.EditValue);
                 SetOfferGridValues(EditRowHandle);
@@ -101,15 +116,7 @@ namespace NSRetail
 
             gvItems.GridControl.BindingContext = new BindingContext();
             gvItems.GridControl.DataSource = dtItems;
-            if (GetExistingItemRowHandle() >= 0)
-            {
-                XtraMessageBox.Show("Item Already Exists!");
-                cmbItemCode.EditValue = null;
-                cmbItemCode.Focus();
-                return;
-            }
-            else
-                gvItems.AddNewRow();
+            gvItems.AddNewRow();
 
             gvItems.GridControl.BindingContext = new BindingContext();
             gvItems.GridControl.DataSource = dtItems;

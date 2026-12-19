@@ -53,7 +53,8 @@ namespace NSRetail
                 cmbOfferType.Enabled = false;
                 txtOfferValue.Enabled = false;
                 cmbFreeItemCode.Enabled = false;
-                txtNumberOfItems.Enabled = false;
+                txtNumberOfItems.Enabled = Equals(offer.OfferTypeID, OfferTypeBuyItemsFreeItems);
+                txtNumberOfFreeItems.Enabled = txtNumberOfItems.Enabled;
                 txtFreeItemPrice.Enabled = false;
             }
         }
@@ -100,6 +101,16 @@ namespace NSRetail
                     return;
                 }
 
+                if (Equals(cmbOfferType.EditValue, OfferTypeBuyItemsFreeItems) &&
+                    (!int.TryParse(txtNumberOfFreeItems.Text, System.Globalization.NumberStyles.Number,
+                        System.Globalization.CultureInfo.CurrentCulture, out int freeQuantity) || freeQuantity < 0))
+                {
+                    XtraMessageBox.Show("Enter a whole number of free items, or zero for buying items only.",
+                        "Offer configuration", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    txtNumberOfFreeItems.Focus();
+                    return;
+                }
+
                 if (cmbOfferType.EditValue.Equals(1010) && txtNumberOfFreeItems.Enabled && ToInt(txtNumberOfFreeItems.EditValue) <= 0)
                 {
                     XtraMessageBox.Show("Number of free items must be greater than zero", "Invalid", MessageBoxButtons.OK, MessageBoxIcon.Warning);
@@ -141,6 +152,10 @@ namespace NSRetail
                 offer.OfferID = new OfferRepository().SaveOffer(offer);
                 this.IsSave = true;
                 this.Close();
+            }
+            catch (OfferValidationException ex)
+            {
+                XtraMessageBox.Show(ex.Message, "Offer configuration", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
             catch (Exception ex)
             {

@@ -1,0 +1,139 @@
+-- Run only in an isolated test database with empty offer tables, two branches and the Warehouse migration.
+IF DB_NAME() NOT LIKE 'OfferChecks[_]%' OR EXISTS (SELECT 1 FROM dbo.OFFER)
+    THROW 51000, 'Use an empty OfferChecks_ test database.', 1;
+
+DECLARE @buy nvarchar(max) = N'{"ItemPriceID":11,"IsFreeItem":0}',
+        @free nvarchar(max) = N'{"ItemPriceID":22,"IsFreeItem":1}',
+        @id int, @buyId int, @freeId int;
+
+EXEC dbo.USP_CU_OFFER 0,'Test deal','TEST',NULL,NULL,NULL,1006,NULL,NULL,1,1,1,NULL,3,NULL,2;
+SELECT @id = OFFERID FROM dbo.OFFER WHERE OFFERCODE = 'TEST';
+EXEC dbo.USP_CU_OFFERITEM 0,@id,1,1,0,@buy;
+SELECT @buyId = OFFERITEMMAPID FROM dbo.OFFERITEMMAP WHERE OFFERID = @id;
+BEGIN TRY
+    EXEC dbo.USP_CU_OFFERBRANCH @id,1,1;
+    THROW 51000, 'Assigned a deal without rewards.', 1;
+END TRY
+BEGIN CATCH
+    IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+    IF ERROR_NUMBER() <> 51006 OR ERROR_MESSAGE() NOT LIKE '%free item%' THROW;
+END CATCH;
+BEGIN TRY
+    EXEC dbo.USP_CU_OFFERBRANCH @id,-1,1;
+    THROW 51000, 'Assigned invalid deal to all branches.', 1;
+END TRY
+BEGIN CATCH
+    IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+    IF ERROR_NUMBER() <> 51006 THROW;
+END CATCH;
+IF EXISTS (SELECT 1 FROM dbo.OFFERBRANCH) THROW 51000, 'Partial assignment.', 1;
+
+-- One mapped reward product can supply multiple units.
+EXEC dbo.USP_CU_OFFERITEM 0,@id,2,1,0,@free;
+SELECT @freeId = OFFERITEMMAPID FROM dbo.OFFERITEMMAP WHERE ITEMCODEID = 2;
+EXEC dbo.USP_CU_OFFERBRANCH @id,-1,1;
+IF (SELECT COUNT(*) FROM dbo.OFFERBRANCH) <> 2 THROW 51000, 'Assignment failed.', 1;
+
+BEGIN TRY
+    EXEC dbo.USP_D_OFFERITEM @freeId,1;
+    THROW 51000, 'Deleted last free item.', 1;
+END TRY
+BEGIN CATCH
+    IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+    IF ERROR_NUMBER() <> 51006 THROW;
+END CATCH;
+BEGIN TRY
+    EXEC dbo.USP_D_OFFERITEM @buyId,1;
+    THROW 51000, 'Deleted last buying item.', 1;
+END TRY
+BEGIN CATCH
+    IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+    IF ERROR_NUMBER() <> 51006 THROW;
+END CATCH;
+BEGIN TRY
+    EXEC dbo.USP_CU_OFFERITEM @buyId,@id,1,1,0,@free;
+    THROW 51000, 'Converted last buying item.', 1;
+END TRY
+BEGIN CATCH
+    IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+    IF ERROR_NUMBER() <> 51006 THROW;
+END CATCH;
+BEGIN TRY
+    EXEC dbo.USP_CU_OFFERITEM @freeId,@id,2,1,0,@buy;
+    THROW 51000, 'Converted last free item.', 1;
+END TRY
+BEGIN CATCH
+    IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+    IF ERROR_NUMBER() <> 51006 THROW;
+END CATCH;
+BEGIN TRY
+    EXEC dbo.USP_CU_OFFER @id,'Test deal','TEST',NULL,NULL,NULL,1006,NULL,NULL,1,1,1,NULL,3,NULL,0;
+    THROW 51000, 'Changed free quantity to zero with a mapped reward.', 1;
+END TRY
+BEGIN CATCH
+    IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+    IF ERROR_NUMBER() <> 51006 THROW;
+END CATCH;
+IF EXISTS (SELECT 1 FROM dbo.OFFERITEMMAP WHERE DELETEDDATE IS NOT NULL
+    OR OFFERITEMCONFIG <> CASE WHEN OFFERITEMMAPID = @buyId THEN @buy ELSE @free END)
+    OR EXISTS (SELECT 1 FROM dbo.OFFER WHERE NUMBEROFFREEITEMS <> 2)
+    THROW 51000, 'Rejected change was persisted.', 1;
+
+EXEC dbo.USP_CU_OFFERITEM 0,@id,3,1,0,N'{"ItemPriceID":33,"IsFreeItem":true}';
+EXEC dbo.USP_D_OFFERITEM @freeId,1;
+UPDATE dbo.OFFERBRANCH SET DELETEDDATE = GETDATE();
+DECLARE @third int = (SELECT OFFERITEMMAPID FROM dbo.OFFERITEMMAP WHERE ITEMCODEID = 3);
+EXEC dbo.USP_D_OFFERITEM @third,1;
+EXEC dbo.USP_CU_OFFER @id,'Test deal','TEST',NULL,NULL,NULL,1006,NULL,NULL,1,1,1,NULL,3,NULL,0;
+EXEC dbo.USP_CU_OFFERBRANCH @id,1,1;
+BEGIN TRY
+    EXEC dbo.USP_CU_OFFER @id,'Test deal','TEST',NULL,NULL,NULL,1006,NULL,NULL,1,1,1,NULL,3,NULL,1;
+    THROW 51000, 'Enabled rewards without mapping a free item.', 1;
+END TRY
+BEGIN CATCH
+    IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+    IF ERROR_NUMBER() <> 51006 THROW;
+END CATCH;
+EXEC dbo.USP_CU_OFFER 0,'Other type','OTHER',NULL,NULL,NULL,1010,NULL,NULL,1,1,1,NULL,2,NULL,1;
+DECLARE @other int = (SELECT OFFERID FROM dbo.OFFER WHERE OFFERCODE = 'OTHER');
+EXEC dbo.USP_CU_OFFERBRANCH @other,2,1;
+-- A buying-only offer cannot acquire a reward through a stale editor.
+BEGIN TRY
+    EXEC dbo.USP_CU_OFFERITEM 0,@id,2,1,0,@free;
+    THROW 51000, 'Added a free item to an assigned buying-only offer.', 1;
+END TRY
+BEGIN CATCH
+    IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+    IF ERROR_NUMBER() <> 51006 THROW;
+END CATCH;
+EXEC dbo.USP_CU_OFFERITEM 0,@id,4,1,0,N'{"ItemPriceID":44,"IsFreeItem":0}';
+EXEC dbo.USP_D_OFFERITEM @buyId,1;
+IF NOT EXISTS (SELECT 1 FROM dbo.OFFERITEMMAP WHERE OFFERITEMMAPID = @buyId AND DELETEDDATE IS NOT NULL)
+    THROW 51000, 'Could not delete a spare buying item.', 1;
+
+EXEC dbo.USP_CU_OFFER 0,'Draft','DRAFT',NULL,NULL,NULL,1006,NULL,NULL,1,1,1,NULL,3,NULL,2;
+DECLARE @draft int = (SELECT OFFERID FROM dbo.OFFER WHERE OFFERCODE = 'DRAFT');
+UPDATE dbo.OFFER SET BASEOFFERID = 123 WHERE OFFERID IN (@draft, @other);
+BEGIN TRY
+    EXEC dbo.USP_CU_OFFERBRANCH 123,-1,1,1;
+    THROW 51000, 'Base assignment allowed an empty deal.', 1;
+END TRY
+BEGIN CATCH
+    IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+    IF ERROR_NUMBER() <> 51006 THROW;
+END CATCH;
+IF EXISTS (SELECT 1 FROM dbo.BASEOFFERBRANCH) THROW 51000, 'Partial base assignment.', 1;
+EXEC dbo.USP_CU_OFFERITEM 0,@draft,2,1,0,@free;
+BEGIN TRY
+    EXEC dbo.USP_CU_OFFERBRANCH @draft,1,1;
+    THROW 51000, 'Assigned a free-only offer.', 1;
+END TRY
+BEGIN CATCH
+    IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+    IF ERROR_NUMBER() <> 51006 THROW;
+END CATCH;
+EXEC dbo.USP_CU_OFFERITEM 0,@draft,1,1,0,@buy;
+EXEC dbo.USP_CU_OFFERBRANCH 123,1,1,1;
+IF NOT EXISTS (SELECT 1 FROM dbo.OFFERBRANCH WHERE OFFERID = @draft AND BRANCHID = 1)
+    THROW 51000, 'Valid base assignment failed.', 1;
+IF @@TRANCOUNT <> 0 THROW 51000, 'Transaction left open.', 1;

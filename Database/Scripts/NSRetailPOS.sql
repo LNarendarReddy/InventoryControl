@@ -6107,6 +6107,26 @@ BEGIN
         END
 
 
+        -- The deal lookup matches item codes, but free items require the configured price ID.
+        -- Include a skipped scan only after allocation so it receives normal pricing.
+        IF @IsDeleteRecalculation = 0 AND @BillDetailID IS NOT NULL
+            AND NOT EXISTS (SELECT 1 FROM #Offer1006Lines WHERE BILLDETAILID = @BillDetailID)
+        BEGIN
+            INSERT INTO #Offer1006Lines
+                (BILLDETAILID, ITEMPRICEID, OFFERITEMMAPID, ISBUYITEM, TOTALQTY,
+                 OFFERQTY, FREEQTY, NORMALQTY, PriceBasedOn, OfferPrice, MRP, SALEPRICE)
+            SELECT TOP (1) BD.BILLDETAILID, BD.ITEMPRICEID, OC.OFFERITEMMAPID, 0, BD.QUANTITY,
+                   0, 0, 0, OC.PriceBasedOn, OC.OfferPrice, IP.MRP, IP.SALEPRICE
+            FROM POS_BILLDETAIL BD
+            INNER JOIN POS_ITEMPRICE IP ON IP.ITEMPRICEID = BD.ITEMPRICEID
+            INNER JOIN #Offer1006Config OC ON OC.ITEMCODEID = IP.ITEMCODEID
+            WHERE BD.BILLDETAILID = @BillDetailID AND BD.BILLID = @BillID
+                AND BD.DELETEDDATE IS NULL
+                AND OC.OFFERID = @Offer1006ID AND OC.IsFreeItem = 1
+                AND OC.ItemPriceID <> BD.ITEMPRICEID
+            ORDER BY OC.OFFERITEMMAPID
+        END
+
         UPDATE #Offer1006Lines
         SET NORMALQTY = TOTALQTY - OFFERQTY - FREEQTY
 

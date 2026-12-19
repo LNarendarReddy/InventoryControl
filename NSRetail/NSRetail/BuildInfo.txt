@@ -1,4 +1,10 @@
-﻿v4.3.1
+﻿v4.3.2
+-- Warehouse now checks the item list before assigning a "Buy selected item(s) get reward item" deal to one or all branches.
+-- Set the reward quantity to zero for buying-only deals. For a positive reward quantity, mark at least one item as a free item in View Items.
+-- You can edit buying and reward quantities in Create Deal. Warehouse blocks changes and item removals that would leave an assigned deal incomplete.
+-- Offer warnings now show item counts and how to correct the setup. Branch removal prompts identify the offer and the affected branch or number of branches.
+
+v4.3.1
 -- Periodicity and Stock Register now reverse tax only for the quantity returned by the customer.
 -- Stock Register and Stock As on Date now value each item code and MRP before totaling by SKU for branches, Warehouse and Damage & Wastage.
 -- Historical reports include transactions for retired items, item codes and prices.

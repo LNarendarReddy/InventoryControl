@@ -19,11 +19,13 @@ namespace NSRetail
         private OfferType offerType;
         private SimpleButton btnDeleteSelected;
         private bool canDeleteBranches;
+        private readonly string offerName;
 
         public frmOfferBranch(object OfferName, object _OfferID
             , OfferType offerType, bool _IsbaseOffer = false)
         {
             InitializeComponent();
+            offerName = Convert.ToString(OfferName);
             this.Text = "Offer Branches - " + OfferName;
             this.offerType = offerType;
             OfferID = _OfferID;
@@ -32,11 +34,19 @@ namespace NSRetail
             AddDeleteSelectedButton();
         }
 
+        private bool ConfirmRemoval(string branches)
+        {
+            string message = IsbaseOffer
+                ? $"Remove the base offer \"{offerName}\" and its linked offers from {branches}?"
+                : $"Remove the offer \"{offerName}\" from {branches}?";
+            return XtraMessageBox.Show(message, "Remove branch assignment",
+                MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes;
+        }
+
         private void btnDelete_ButtonClick(object sender, DevExpress.XtraEditors.Controls.ButtonPressedEventArgs e)
         {
             if (gvBranch.FocusedRowHandle < 0 ||
-                XtraMessageBox.Show("Are you sure to delete the offer?", "Delete Confirmation",
-                MessageBoxButtons.YesNo, MessageBoxIcon.Exclamation) != DialogResult.Yes)
+                !ConfirmRemoval(gvBranch.GetFocusedRowCellDisplayText("BRANCHNAME")))
                 return;
             new OfferRepository().DeleteOfferBranch(gvBranch.GetFocusedRowCellValue("OFFERBRANCHID"), 
                 Utility.UserID, IsbaseOffer);
@@ -47,6 +57,7 @@ namespace NSRetail
         private void btnDeleteSelected_Click(object sender, EventArgs e)
         {
             List<object> offerBranchIDs = new List<object>();
+            string branchName = null;
 
             foreach (int rowHandle in gvBranch.GetSelectedRows())
             {
@@ -54,18 +65,20 @@ namespace NSRetail
 
                 object offerBranchID = gvBranch.GetRowCellValue(rowHandle, "OFFERBRANCHID");
                 if (offerBranchID != null && !string.IsNullOrWhiteSpace(Convert.ToString(offerBranchID)))
+                {
                     offerBranchIDs.Add(offerBranchID);
+                    branchName = gvBranch.GetRowCellDisplayText(rowHandle, "BRANCHNAME");
+                }
             }
 
             if (offerBranchIDs.Count == 0)
             {
-                XtraMessageBox.Show("Please select at least one branch to delete.", "Delete Branches",
+                XtraMessageBox.Show("Select at least one branch to remove from this offer.", "Remove branch assignment",
                     MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
 
-            if (XtraMessageBox.Show($"Are you sure to delete {offerBranchIDs.Count} selected branch(es)?",
-                "Delete Confirmation", MessageBoxButtons.YesNo, MessageBoxIcon.Exclamation) != DialogResult.Yes)
+            if (!ConfirmRemoval(offerBranchIDs.Count == 1 ? branchName : $"the {offerBranchIDs.Count} selected branches"))
                 return;
 
             foreach (object offerBranchID in offerBranchIDs)
@@ -96,9 +109,7 @@ namespace NSRetail
                 return;
             }
 
-            offerRepository.SaveOfferBranch(OfferID,
-                cmBranch.EditValue, Utility.UserID, IsbaseOffer);
-            RefreshBranchList();
+            AssignBranches(cmBranch.EditValue);
         }
 
         private void btnAddAllBranches_Click(object sender, EventArgs e)
@@ -109,8 +120,20 @@ namespace NSRetail
                 return;
             }
 
-            offerRepository.SaveOfferBranch(OfferID, -1, Utility.UserID, IsbaseOffer);
-            RefreshBranchList();
+            AssignBranches(-1);
+        }
+
+        private void AssignBranches(object branchId)
+        {
+            try
+            {
+                offerRepository.SaveOfferBranch(OfferID, branchId, Utility.UserID, IsbaseOffer);
+                RefreshBranchList();
+            }
+            catch (OfferValidationException ex)
+            {
+                XtraMessageBox.Show(ex.Message, "Offer configuration", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
         }
 
         private void frmOfferBranch_Load(object sender, EventArgs e)
@@ -179,7 +202,7 @@ namespace NSRetail
             btnDeleteSelected = new SimpleButton
             {
                 Name = "btnDeleteSelected",
-                Text = "Delete Selected",
+                Text = "Remove Selected",
                 Enabled = false,
                 StyleController = layoutControl1
             };

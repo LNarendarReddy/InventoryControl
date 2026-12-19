@@ -10494,6 +10494,81 @@ BEGIN
     END CATCH;
 END
 GO
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+CREATE PROCEDURE [dbo].[USP_VALIDATE_OFFER1006]
+    @OfferID int,
+    @Assigning bit = 0,
+    @IsBaseOffer bit = 0
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    -- Hold the offer lock through assignment or the edit that called this check.
+    DECLARE @Deals TABLE (ID int PRIMARY KEY, Name nvarchar(100), BuyQty int, FreeQty int);
+    INSERT @Deals
+    SELECT OFFERID, OFFERNAME, NUMBEROFITEMS, NUMBEROFFREEITEMS
+    FROM dbo.OFFER WITH (UPDLOCK)
+    WHERE OFFERTYPEID = 1006 AND DELETEDDATE IS NULL
+      AND ((@IsBaseOffer = 0 AND OFFERID = @OfferID)
+        OR (@IsBaseOffer = 1 AND BASEOFFERID = @OfferID));
+
+    IF NOT EXISTS (SELECT 1 FROM @Deals) RETURN;
+
+    -- A draft can be built one item at a time. An assigned deal must stay complete.
+    IF @Assigning = 0
+        DELETE D FROM @Deals D
+        WHERE NOT EXISTS (SELECT 1 FROM dbo.OFFERBRANCH B
+                          WHERE B.OFFERID = D.ID AND B.DELETEDDATE IS NULL);
+
+    DECLARE @Message nvarchar(2048), @NL nchar(2) = NCHAR(13) + NCHAR(10);
+    SELECT TOP (1) @Message = CONCAT(D.Name, N' (', D.ID, N')', @NL,
+        CASE WHEN @Assigning = 1 THEN N'Branch assignment cancelled.'
+             ELSE N'Change cancelled. This offer is assigned to branches.' END,
+        @NL, @NL,
+        N'Buying items listed: ', A.Buying, @NL,
+        N'Free items listed: ', A.Rewards, @NL,
+        N'Free quantity: ', COALESCE(CONVERT(nvarchar(12), D.FreeQty), N'unset'),
+        @NL, @NL, V.Problem)
+    FROM @Deals D
+    CROSS APPLY
+    (
+        SELECT ISNULL(SUM(CASE WHEN F.IsFree = 0 THEN 1 ELSE 0 END), 0) AS Buying,
+               ISNULL(SUM(F.IsFree), 0) AS Rewards
+        FROM dbo.OFFERITEMMAP M
+        CROSS APPLY (SELECT CASE WHEN ISJSON(M.OFFERITEMCONFIG) = 1 THEN M.OFFERITEMCONFIG END) J(Config)
+        CROSS APPLY (SELECT CASE WHEN LOWER(JSON_VALUE(J.Config, '$.IsFreeItem')) IN ('1','true')
+                                 THEN 1 ELSE 0 END) F(IsFree)
+        WHERE M.OFFERID = D.ID AND M.DELETEDDATE IS NULL
+          AND M.ITEMCODEID IS NOT NULL
+          AND TRY_CONVERT(int, JSON_VALUE(J.Config, '$.ItemPriceID')) > 0
+    ) A
+    CROSS APPLY (SELECT CASE
+        WHEN ISNULL(D.BuyQty, 0) <= 0 THEN N'Set the buying quantity to at least one.'
+        WHEN ISNULL(D.FreeQty, -1) < 0 THEN N'Enter a free quantity of zero or more.'
+        WHEN A.Buying = 0 AND D.FreeQty > 0 AND A.Rewards = 0
+            THEN N'Add at least one buying item and one free item in View Items.'
+        WHEN A.Buying = 0 THEN N'In View Items, mark at least one item as a buying item.'
+        WHEN D.FreeQty > 0 AND A.Rewards = 0
+            THEN CONCAT(N'In View Items, mark at least one item as a free item.', @NL,
+                        N'For a buying-only offer, set the free quantity to zero.')
+        WHEN D.FreeQty = 0 AND A.Rewards > 0
+            THEN CONCAT(N'Set the free quantity to at least one.', @NL,
+                        N'To switch to buying items only, unassign the branches', @NL,
+                        N'and remove the free items first.')
+    END) V(Problem)
+    WHERE V.Problem IS NOT NULL
+    ORDER BY D.ID;
+
+    IF @Message IS NOT NULL
+    BEGIN
+        SET @Message = REPLACE(@Message, N'%', N'%%');
+        THROW 51006, @Message, 1;
+    END
+END
+GO
 /****** Object:  StoredProcedure [dbo].[USP_CU_OFFER]    Script Date: 05-12-2026 14:29:20 ******/
 SET ANSI_NULLS ON
 GO
@@ -10517,8 +10592,12 @@ CREATE PROCEDURE [dbo].[USP_CU_OFFER]
 @OFFERTHRESHOLDPRICE DECIMAL(18,2) = NULL,
 @NumberOfFreeItems int = null
 AS            
-BEGIN            
-            
+BEGIN
+    SET XACT_ABORT ON;
+    BEGIN TRANSACTION;
+    IF @OfferTypeID = 1006 AND (ISNULL(@NumberOfItems, 0) <= 0 OR ISNULL(@NumberOfFreeItems, -1) < 0)
+        THROW 51006, N'Enter a positive buying quantity and a free quantity of zero or more.', 1;
+
 	IF(@OfferID <= 0)            
 	begin            
             
@@ -10546,6 +10625,8 @@ BEGIN
 		where OFFERID = @OfferID            
             
 	end                     
+    IF @OfferTypeID = 1006 EXEC dbo.USP_VALIDATE_OFFER1006 @OfferID;
+    COMMIT TRANSACTION;
 	select @OfferID            
             
 END
@@ -10562,6 +10643,10 @@ CREATE PROCEDURE [dbo].[USP_CU_OFFERBRANCH]
 @IsBaseoffer bit = 0
 AS
 BEGIN
+    SET XACT_ABORT ON;
+    BEGIN TRANSACTION;
+    EXEC dbo.USP_VALIDATE_OFFER1006 @OfferID, @Assigning = 1, @IsBaseOffer = @IsBaseoffer;
+
 	IF @IsBaseoffer = 0
 	BEGIN
 		IF @BranchID = -1 
@@ -10589,10 +10674,13 @@ BEGIN
 	ELSE 
 	BEGIN
 		
+		DECLARE @AssignedOffers TABLE (OFFERID int NOT NULL);
+
 		IF @BranchID = -1
 		BEGIN
 			
 			INSERT INTO OFFERBRANCH(OFFERID,BRANCHID,CREATEDBY,CREATEDDATE)
+			OUTPUT inserted.OFFERID INTO @AssignedOffers (OFFERID)
 			SELECT OFR.OFFERID,B.BRANCHID,@USERID,GETDATE() 
 			FROM OFFER OFR CROSS APPLY BRANCH B 
 			WHERE OFR.BASEOFFERID = @OfferID
@@ -10624,12 +10712,27 @@ BEGIN
 			VALUES(@OfferID,@BRANCHID,@USERID,GETDATE())
 
 			INSERT INTO OFFERBRANCH(OFFERID,BRANCHID,CREATEDBY,CREATEDDATE)
+			OUTPUT inserted.OFFERID INTO @AssignedOffers (OFFERID)
 			SELECT OFFERID,@BRANCHID,@USERID,GETDATE() FROM OFFER
 			WHERE BASEOFFERID = @OfferID
 				AND DELETEDDATE IS NULL
 		END
+
+		-- Make newly assigned offers and their items eligible for incremental sync.
+		DECLARE @ChangedAt datetime = GETDATE();
+
+		UPDATE O
+		SET UPDATEDBY = @UserID, UPDATEDDATE = @ChangedAt
+		FROM dbo.OFFER AS O
+		WHERE EXISTS (SELECT 1 FROM @AssignedOffers AS A WHERE A.OFFERID = O.OFFERID);
+
+		UPDATE M
+		SET UPDATEDBY = @UserID, UPDATEDDATE = @ChangedAt
+		FROM dbo.OFFERITEMMAP AS M
+		WHERE EXISTS (SELECT 1 FROM @AssignedOffers AS A WHERE A.OFFERID = M.OFFERID);
 	END
 
+    COMMIT TRANSACTION;
 	select @BranchID AS OFFERBRANCHID
 
 END
@@ -10730,6 +10833,16 @@ CREATE PROCEDURE [dbo].[USP_CU_OFFERITEM]
 AS
 BEGIN
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    BEGIN TRANSACTION;
+
+    IF ISNULL(@OfferItemMapID, 0) <> 0
+        SELECT @OfferID = OFFERID FROM dbo.OFFERITEMMAP WHERE OFFERITEMMAPID = @OfferItemMapID;
+
+    -- Take the same lock as branch assignment before changing any item rows.
+    DECLARE @DealID int;
+    SELECT @DealID = OFFERID FROM dbo.OFFER WITH (UPDLOCK)
+    WHERE OFFERID = @OfferID AND OFFERTYPEID = 1006;
 
     IF ISNULL(@OfferItemMapID, 0) = 0
     BEGIN
@@ -10750,7 +10863,7 @@ BEGIN
             @NUMBEROFPIECES,
             @OFFERITEMCONFIG;
 
-        SELECT SCOPE_IDENTITY() AS OFFERITEMMAPID;
+        SET @OfferItemMapID = SCOPE_IDENTITY();
     END
     ELSE
     BEGIN
@@ -10761,9 +10874,11 @@ BEGIN
             UPDATEDBY = @UserID,
             UPDATEDDATE = GETDATE()
         WHERE OFFERITEMMAPID = @OfferItemMapID;
-
-        SELECT @OfferItemMapID AS OFFERITEMMAPID;
     END
+
+    IF @DealID IS NOT NULL EXEC dbo.USP_VALIDATE_OFFER1006 @DealID;
+    COMMIT TRANSACTION;
+    SELECT @OfferItemMapID AS OFFERITEMMAPID;
 END
 GO
 /****** Object:  StoredProcedure [dbo].[USP_CU_PICKLIST_TRAYDATA]    Script Date: 05-12-2026 14:29:20 ******/
@@ -14080,11 +14195,21 @@ CREATE PROCEDURE [dbo].[USP_D_OFFERITEM]
 @USERID INT
 AS
 BEGIN
+    SET XACT_ABORT ON;
+    BEGIN TRANSACTION;
+    DECLARE @OfferID int;
+    SELECT @OfferID = OFFERID FROM dbo.OFFERITEMMAP WHERE OFFERITEMMAPID = @OFFERITEMMAPID;
 
-UPDATE OFFERITEMMAP SET DELETEDBY = @USERID,
-DELETEDDATE = GETDATE()
-WHERE OFFERITEMMAPID = @OFFERITEMMAPID
+    -- Take the same lock as branch assignment before changing any item rows.
+    DECLARE @DealID int;
+    SELECT @DealID = OFFERID FROM dbo.OFFER WITH (UPDLOCK)
+    WHERE OFFERID = @OfferID AND OFFERTYPEID = 1006;
 
+    UPDATE OFFERITEMMAP SET DELETEDBY = @USERID, DELETEDDATE = GETDATE()
+    WHERE OFFERITEMMAPID = @OFFERITEMMAPID;
+
+    IF @DealID IS NOT NULL EXEC dbo.USP_VALIDATE_OFFER1006 @DealID;
+    COMMIT TRANSACTION;
 END
 GO
 /****** Object:  StoredProcedure [dbo].[USP_D_PICKLIST_ITEMDATA]    Script Date: 05-12-2026 14:29:20 ******/
