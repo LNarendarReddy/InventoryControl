@@ -1,6 +1,23 @@
 # NSRetail backup jobs
 
-## Fresh warehouse server installation
+## One-click fresh installation
+
+1. Install SQL Server with Agent and restore the writable NSRetail warehouse database, including dbo.USP_P_CALCULATEAVGCP and dbo.AVGCOSTPRICE. Use a local D: drive and an administrator whose Windows login is SQL sysadmin.
+2. Copy this entire NSRetail jobs directory to a trusted local folder on the SQL server. Double-click Setup-NSRetail.cmd and approve elevation. Press Enter for the default instance or enter COMPUTER\INSTANCE. The script uses local shared memory and Windows authentication.
+3. Setup starts SQL Server Agent if needed and sets it to Automatic. It creates D:\Upload, D:\DailyBackups and D:\DailyBackups\Logs and grants the local SQL service SIDs access. New directories have administrator and SYSTEM control. Existing ACLs are preserved, so check for explicit denies, protected files or untrusted write access on reused folders.
+4. Setup installs missing jobs together and skips existing job names, including disabled jobs. It does not upgrade existing jobs or launch RunNow scripts. New jobs are enabled immediately. Average cost runs at 22:00, nightly maintenance at 23:00 and the two log jobs follow the schedules below. A failed SQL installation rolls back new jobs. Folder and service changes remain for a retry.
+5. Immediately deploy the API executable, dependencies and configured BackupUploadAPI.exe.config into D:\Upload as administrator. Use the local ProdSqlServer printed by setup. Preserve existing UploadHistory when migrating. The API creates it on first use. No separate permission repair is needed on a fresh server.
+6. Confirm FULL recovery and an initial full backup before the first log job. If needed, use FullBackupAndMaintenance-02-RunNow.sql after deploying the API during a maintenance window. Check BackupSummary-Status.sql and AverageCostPrice-03-Status.sql after the jobs run.
+
+## Existing warehouse server with missing morning uploads
+
+1. While the uploader is idle, replace BackupUploadAPI.exe in D:\Upload. Preserve the deployed configuration and UploadHistory.
+2. Run Repair-LogPermissions.ps1 in elevated Windows PowerShell on the warehouse server. It grants the default Agent service Modify on D:\DailyBackups\Logs and inheriting children. Investigate any warnings or explicit deny rules.
+3. Run TransactionLogBackup-01-Install.sql in SSMS as sysadmin with SQLCMD Mode off between log backups. It updates the existing filename expression in place and preserves the schedule and job history. Future times use six digits.
+4. Run TransactionLogUpload-02-RunNow.sql and check TransactionLogUpload-03-Status.sql. The uploader retries managed five-digit morning files using their original names. Keep the files and msdb history intact. Unexpected managed names fail the job and block cleanup.
+5. Refresh Backup Status in the updated Warehouse application. It flags missing Warehouse intervals from 08:00 through 20:00 after a 15-minute allowance since the latest full backup. Check nightly step 9 after the next normal run. Cleanup checks both copies and removes each covered local log before its Dropbox revision. A local deletion failure preserves that Dropbox file.
+
+## Manual alternative for the backup jobs
 
 Use the SQL Server machine, a Windows sysadmin connection in SSMS and SQLCMD Mode off. Run outside active job executions. Keep a copy of the deployed binaries, configuration and original Agent job script. This package contains the application's existing Dropbox integration. Keep it private.
 

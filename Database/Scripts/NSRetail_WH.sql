@@ -44324,3 +44324,51 @@ GO
 
 -- 2026-12-12 Retired legacy Stock As on Date and Stock Register procedures.
 -- Existing databases: Migrations/20261212_RemoveLegacyStockReports.sql.
+
+-- Warehouse Audit Reports > Backup Status. Run on the target Warehouse database.
+-- Assign View through Role Access or User Access. No grants are copied from Audit Reports.
+SET XACT_ABORT ON;
+BEGIN TRY
+    BEGIN TRANSACTION;
+
+    DECLARE @ParentWorkflowID int, @WorkflowID int, @ViewActionTypeID int;
+    DECLARE @WorkflowKey varchar(36) = '914D8BBA-0CDB-4445-B31F-0D178F0F4579';
+
+    SELECT @ParentWorkflowID = WORKFLOWID FROM dbo.WORKFLOW WITH (UPDLOCK, HOLDLOCK)
+    WHERE [UNIQUEIDENTIFIER] = '4DF4990B-D9C0-4064-8D6D-0BED4B28DD83';
+    IF @@ROWCOUNT <> 1 THROW 50721, 'Expected exactly one Audit Reports workflow.', 1;
+
+    SELECT @ViewActionTypeID = ACTIONTYPEID FROM dbo.ACTIONTYPE WITH (HOLDLOCK)
+    WHERE ACTIONTYPETEXT = 'View';
+    IF @@ROWCOUNT <> 1 THROW 50722, 'Expected exactly one View action type.', 1;
+
+    SELECT @WorkflowID = WORKFLOWID FROM dbo.WORKFLOW WITH (UPDLOCK, HOLDLOCK)
+    WHERE [UNIQUEIDENTIFIER] = @WorkflowKey
+       OR (PARENTWORKFLOWID = @ParentWorkflowID AND WORKFLOWTEXT = 'Backup Status');
+    IF @@ROWCOUNT > 1 THROW 50723, 'Duplicate Backup Status workflows. Review before installing.', 1;
+
+    IF @WorkflowID IS NULL
+    BEGIN
+        INSERT dbo.WORKFLOW (WORKFLOWTEXT, PARENTWORKFLOWID, [UNIQUEIDENTIFIER])
+        VALUES ('Backup Status', @ParentWorkflowID, @WorkflowKey);
+        SET @WorkflowID = CONVERT(int, SCOPE_IDENTITY());
+    END
+    ELSE IF NOT EXISTS (SELECT 1 FROM dbo.WORKFLOW WHERE WORKFLOWID = @WorkflowID
+        AND [UNIQUEIDENTIFIER] = @WorkflowKey AND PARENTWORKFLOWID = @ParentWorkflowID
+        AND WORKFLOWTEXT = 'Backup Status')
+        THROW 50724, 'Backup Status workflow key, name or parent conflicts with existing data.', 1;
+
+    DECLARE @ViewCount int;
+    SELECT @ViewCount = COUNT(*) FROM dbo.WORKFLOWACTION WITH (UPDLOCK, HOLDLOCK)
+    WHERE WORKFLOWID = @WorkflowID AND ACTIONTYPEID = @ViewActionTypeID;
+    IF @ViewCount > 1 THROW 50725, 'Duplicate Backup Status View actions.', 1;
+    IF @ViewCount = 0
+        INSERT dbo.WORKFLOWACTION (WORKFLOWID, ACTIONTYPEID) VALUES (@WorkflowID, @ViewActionTypeID);
+
+    COMMIT TRANSACTION;
+END TRY
+BEGIN CATCH
+    IF XACT_STATE() <> 0 ROLLBACK TRANSACTION;
+    THROW;
+END CATCH;
+GO

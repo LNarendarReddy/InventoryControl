@@ -3032,6 +3032,17 @@ BEGIN
 	SELECT @BillDetailID, @Quantity, 0, 0, 0
 	WHERE NOT EXISTS ( SELECT 1 FROM #BilledGroupItems WHERE BILLDETAILID = @BillDetailID)
 
+    -- The POS scan transaction rolls back the entire pricing group on error.
+    IF EXISTS
+    (
+        SELECT 1
+        FROM dbo.POS_BILLDETAIL BD
+        INNER JOIN #BilledGroupItems G ON G.BILLDETAILID = BD.BILLDETAILID
+        WHERE BD.BILLID = @BillID AND BD.DELETEDDATE IS NULL
+          AND BD.BILLEDAMOUNT IS NULL
+    )
+        THROW 51061, 'Unable to calculate the billed amount. Scan cancelled. Check the item price and offer before retrying.', 1;
+
 	-- recalculate GST in case of offer or deals
 	UPDATE BD
 	SET 
@@ -4717,6 +4728,17 @@ BEGIN
 		SELECT 'Payment details missing, please retry or contact administrator if the problem persists'
 		RETURN
 	END
+
+    -- SUM ignores NULL amounts, so a matching payment alone cannot validate the bill.
+    IF EXISTS
+    (
+        SELECT 1 FROM dbo.POS_BILLDETAIL
+        WHERE BILLID = @BillID AND DELETEDDATE IS NULL AND BILLEDAMOUNT IS NULL
+    )
+    BEGIN
+        SELECT 'Cannot complete bill. Remove and rescan items with a missing billed amount.';
+        RETURN;
+    END;
 
 	DECLARE @TotalBillAmount DECIMAL(18,2),
         @TotalMOPAmount DECIMAL(18,2);

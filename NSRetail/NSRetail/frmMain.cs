@@ -538,7 +538,7 @@ namespace NSRetail
         {
             List<ReportHolder> reportList = new List<ReportHolder>();
 
-            ReportHolder auditReports = new ReportHolder("4DF4990B-D9C0-4064-8D6D-0BED4B28DD83") { ReportName = "Audit Reports" };
+            ReportHolder auditReports = new ReportHolder(ucBackupStatus.AuditReportsIdentifier) { ReportName = "Audit Reports" };
             auditReports.SubCategory.Add(new ReportHolder("F175740E-D7CE-4294-808B-54A32A475EEB") { ReportName = "Item Sale Price", SearchCriteriaControl = new ucSalePriceAudit() });
             auditReports.SubCategory.Add(new ReportHolder("23AC4A6A-CD23-4597-8C32-812A3D757396") { ReportName = "Item Cost Price", SearchCriteriaControl = new ucCostPriceAudit() });      
             auditReports.SubCategory.Add(new ReportHolder("602C0AD1-DB66-415F-812B-F8739F162312") { ReportName = "Deleted Item codes", SearchCriteriaControl = new ucDeletedItemCodes() });      
@@ -546,6 +546,7 @@ namespace NSRetail
             auditReports.SubCategory.Add(new ReportHolder("B69439E2-818F-41DE-AE2F-55A8F3A7007B") { ReportName = "Average Cost price", SearchCriteriaControl = new ucAvgCostPrice() });
             auditReports.SubCategory.Add(new ReportHolder("79B48F4B-1E77-4DFA-A133-F001C6A28386") { ReportName = "Stale Item prices", SearchCriteriaControl = new ucStaleItemPrices() });
             auditReports.SubCategory.Add(new ReportHolder(string.Empty) { ReportName = "Login history", SearchCriteriaControl = new ucLoginHistory() });
+            auditReports.SubCategory.Add(new ReportHolder(ucBackupStatus.WorkflowIdentifier) { ReportName = "Backup Status", IsBackupStatus = true });
             reportList.Add(auditReports);
 
             ReportHolder offersReports = new ReportHolder("D4B8F2A1-6C93-47E5-B1D7-9A3F5C8E2B64") { ReportName = "Offer Reports" };

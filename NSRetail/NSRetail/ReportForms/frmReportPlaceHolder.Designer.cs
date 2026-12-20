@@ -36,6 +36,7 @@
             DevExpress.Utils.SerializableAppearanceObject serializableAppearanceObject3 = new DevExpress.Utils.SerializableAppearanceObject();
             DevExpress.Utils.SerializableAppearanceObject serializableAppearanceObject4 = new DevExpress.Utils.SerializableAppearanceObject();
             this.layoutControl1 = new DevExpress.XtraLayout.LayoutControl();
+            this.backupStatus = new NSRetail.ReportForms.Wareshouse.Audit.ucBackupStatus();
             this.lblContextOptions = new DevExpress.XtraEditors.LabelControl();
             this.labelControl2 = new DevExpress.XtraEditors.LabelControl();
             this.labelControl1 = new DevExpress.XtraEditors.LabelControl();
@@ -492,6 +493,10 @@
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
             this.CancelButton = this.btnClose;
             this.ClientSize = new System.Drawing.Size(1109, 663);
+            this.backupStatus.Name = "backupStatus";
+            this.backupStatus.Dock = System.Windows.Forms.DockStyle.Fill;
+            this.backupStatus.Visible = false;
+            this.Controls.Add(this.backupStatus);
             this.Controls.Add(this.layoutControl1);
             this.Controls.Add(this.dpTop);
             this.Controls.Add(this.dpLeft);
@@ -533,6 +538,7 @@
         #endregion
 
         private DevExpress.XtraLayout.LayoutControl layoutControl1;
+        private NSRetail.ReportForms.Wareshouse.Audit.ucBackupStatus backupStatus;
         private DevExpress.XtraLayout.LayoutControlGroup Root;
         private DevExpress.XtraTreeList.TreeList tlReport;
         private DevExpress.XtraEditors.SimpleButton btnSearch;

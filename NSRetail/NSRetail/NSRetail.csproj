@@ -724,6 +724,13 @@
     <Compile Include="ReportForms\Wareshouse\Offers\ucOfferThreshold.Designer.cs">
       <DependentUpon>ucOfferThreshold.cs</DependentUpon>
     </Compile>
+    <Compile Include="ReportForms\Wareshouse\Audit\BackupStatusReport.cs" />
+    <Compile Include="ReportForms\Wareshouse\Audit\ucBackupStatus.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="ReportForms\Wareshouse\Audit\ucBackupStatus.Designer.cs">
+      <DependentUpon>ucBackupStatus.cs</DependentUpon>
+    </Compile>
     <Compile Include="ReportForms\Wareshouse\Audit\ucAvgCostPrice.cs">
       <SubType>UserControl</SubType>
     </Compile>
@@ -1861,6 +1868,9 @@
     </EmbeddedResource>
     <EmbeddedResource Include="ReportForms\Wareshouse\Offers\ucOfferThreshold.resx">
       <DependentUpon>ucOfferThreshold.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="ReportForms\Wareshouse\Audit\ucBackupStatus.resx">
+      <DependentUpon>ucBackupStatus.cs</DependentUpon>
     </EmbeddedResource>
     <EmbeddedResource Include="ReportForms\Wareshouse\Audit\ucAvgCostPrice.resx">
       <DependentUpon>ucAvgCostPrice.cs</DependentUpon>

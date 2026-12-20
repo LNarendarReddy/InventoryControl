@@ -183,8 +183,26 @@ namespace NSRetail.ReportForms
             searchCriteria.AddCheckedComboBoxEnter(branchComboBox);
         }
 
-        private void tlReport_SelectionChanged(object sender, EventArgs e)
+        private async void tlReport_SelectionChanged(object sender, EventArgs e)
         {
+            var current = tlReport.GetFocusedRow() as ReportHolder;
+            if (current?.IsBackupStatus == true && Wareshouse.Audit.ucBackupStatus.CanView)
+            {
+                selectedReportHolder = current;
+                dpTop.Visibility = DevExpress.XtraBars.Docking.DockVisibility.Hidden;
+                layoutControl1.Visible = false;
+                backupStatus.Visible = true;
+                dpLeft.Visibility = DevExpress.XtraBars.Docking.DockVisibility.AutoHide;
+                dpLeft.HideSliding();
+                await backupStatus.RefreshReportAsync();
+                return;
+            }
+            if (selectedReportHolder?.IsBackupStatus == true)
+            {
+                backupStatus.Visible = false;
+                layoutControl1.Visible = true;
+                dpTop.Visibility = DevExpress.XtraBars.Docking.DockVisibility.Visible;
+            }
             dpTop.SuspendLayout();
             pcSearchCriteria.Controls.Clear();
             btnSearch.Enabled = false;
@@ -195,8 +213,12 @@ namespace NSRetail.ReportForms
             gvResults.RefreshData();
             gvResults.Columns.Clear();
 
-            selectedReportHolder = tlReport.GetFocusedRow() as ReportHolder;
-            if (selectedReportHolder == null || selectedReportHolder.SearchCriteriaControl == null) return;
+            selectedReportHolder = current;
+            if (selectedReportHolder?.SearchCriteriaControl == null)
+            {
+                dpTop.ResumeLayout();
+                return;
+            }
 
             gvResults.OptionsCustomization.AllowGroup = selectedReportHolder.SearchCriteriaControl.AllowResultGrouping;
             pcSearchCriteria.Controls.Add(selectedReportHolder.SearchCriteriaControl);
@@ -355,9 +377,10 @@ namespace NSRetail.ReportForms
 
         private void tlReport_CustomRowFilter(object sender, DevExpress.XtraTreeList.CustomRowFilterEventArgs e)
         {
-            if (e.Row is ReportHolder)
+            if (e.Row is ReportHolder report)
             {
-                e.Visible = AccessUtility.HasAccess((e.Row as ReportHolder).AccessIdentifier);
+                e.Visible = report.IsBackupStatus ? Wareshouse.Audit.ucBackupStatus.CanView
+                    : AccessUtility.HasAccess(report.AccessIdentifier);
                 e.Handled = true;
             }
         }
@@ -430,6 +453,7 @@ namespace NSRetail.ReportForms
         }
 
         public string ReportName { get; set; }
+        internal bool IsBackupStatus { get; set; }
 
         public SearchCriteriaBase SearchCriteriaControl { get; set; }
 

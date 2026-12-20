@@ -67,6 +67,10 @@ namespace BackupUploadAPI
             {
                 var state = new LogTransfers(folder.FullName);
                 var logs = catalog.Read("ProdLog");
+                foreach (string name in catalog.UnexpectedLogs)
+                    Console.Error.WriteLine("Unexpected managed log filename in msdb: " + name);
+                if (catalog.UnexpectedLogs.Count > 0 && args[0] == "ProdLogCleanup")
+                    throw new InvalidDataException("Cleanup blocked by unexpected log filenames.");
                 if (logs.GroupBy(b => b.Name).Any(g => g.Count() != 1))
                     throw new InvalidDataException("Ambiguous log backup filenames.");
                 if (args[0] == "ProdLogStatus")
@@ -81,7 +85,7 @@ namespace BackupUploadAPI
                         Console.WriteLine("{0} {1} {2}", log.Name, ready ? "Uploaded" : "Pending", item?.Error);
                     }
                     Console.WriteLine("Pending or failed: " + pending);
-                    return 0;
+                    return catalog.UnexpectedLogs.Count == 0 ? 0 : 1;
                 }
                 using (var client = DropboxFastRepository.OpenClient())
                 {
@@ -100,6 +104,9 @@ namespace BackupUploadAPI
                     }
                     else state.Upload(client, catalog, logs);
                 }
+                // Process valid backups even when another managed filename needs attention.
+                if (catalog.UnexpectedLogs.Count > 0)
+                    throw new InvalidDataException("Unrecognized managed log: " + catalog.UnexpectedLogs[0]);
                 return 0;
             }
         }
@@ -187,22 +194,31 @@ namespace BackupUploadAPI
             foreach (var log in candidates)
             {
                 var item = entries[log.Id];
-                var local = new FileInfo(log.Path);
-                if (local.Exists && ((local.Attributes & FileAttributes.ReparsePoint) != 0 ||
-                    Program.ContentHash(log.Path) != item.Hash))
-                    throw new InvalidDataException("Local file changed: " + log.Name);
                 var remote = Program.Find(client, item.Destination);
+                if (remote != null && (remote.Rev != item.Revision || remote.ContentHash != item.Hash))
+                    throw new InvalidDataException("Dropbox file changed: " + log.Name);
+
+                // Delete locally first. A permission failure or file lock leaves Dropbox intact.
+                // If Dropbox fails, the receipt remains pending for the next successful night.
+                DeleteCoveredLocalFile(log.Path, item.Hash);
                 if (remote != null)
-                {
-                    if (remote.Rev != item.Revision || remote.ContentHash != item.Hash)
-                        throw new InvalidDataException("Dropbox file changed: " + log.Name);
                     client.Files.DeleteV2Async(item.Destination, item.Revision).GetAwaiter().GetResult();
-                }
-                if (local.Exists) local.Delete();
                 item.Deleted = DateTime.UtcNow;
                 Save();
             }
             Console.WriteLine("Covered transaction logs cleaned: " + candidates.Count);
+        }
+
+        internal static void DeleteCoveredLocalFile(string path, string expectedHash)
+        {
+            FileAttributes attributes;
+            try { attributes = File.GetAttributes(path); }
+            catch (FileNotFoundException) { return; } // Retry after a previous local deletion.
+            if ((attributes & (FileAttributes.ReparsePoint | FileAttributes.Directory | FileAttributes.ReadOnly)) != 0)
+                throw new InvalidDataException("Cannot safely remove local log: " + path);
+            if (Program.ContentHash(path) != expectedHash)
+                throw new InvalidDataException("Local log changed: " + path);
+            File.Delete(path);
         }
     }
 }

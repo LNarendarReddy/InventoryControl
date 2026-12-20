@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Data;
 using System.Data.SqlClient;
+using System.Globalization;
 using System.IO;
 using System.Text.RegularExpressions;
 
@@ -24,6 +25,18 @@ namespace BackupUploadAPI
     internal sealed class BackupCatalog : IDisposable
     {
         readonly SqlConnection connection;
+        public List<string> UnexpectedLogs { get; } = new List<string>();
+
+        // Older Agent jobs wrote 80000 rather than 080000. Preserve the on-disk name
+        // because both msdb and the Dropbox receipt refer to that exact file.
+        internal static bool IsManagedLogName(string name)
+        {
+            var parts = Regex.Match(name, @"^NSRetail_LOG_([0-9]{8})_([0-9]{5,6})\.trn\z");
+            DateTime time;
+            return parts.Success && DateTime.TryParseExact(
+                parts.Groups[1].Value + parts.Groups[2].Value.PadLeft(6, '0'),
+                "yyyyMMddHHmmss", CultureInfo.InvariantCulture, DateTimeStyles.None, out time);
+        }
 
         public BackupCatalog()
         {
@@ -39,8 +52,7 @@ namespace BackupUploadAPI
         {
             bool full = mode == "Prod";
             string folder = Path.GetFullPath(Program.Setting(mode + "Source")).TrimEnd('\\') + "\\";
-            string pattern = full ? @"^NSRetail_FULL_[0-9]{8}_[0-9]{6}\.bak\z"
-                                  : @"^NSRetail_LOG_[0-9]{8}_[0-9]{6}\.trn\z";
+            if (!full) UnexpectedLogs.Clear();
             var backups = new List<Backup>();
             using (var cmd = connection.CreateCommand())
             {
@@ -64,8 +76,14 @@ ORDER BY b.backup_set_id";
                 while (reader.Read())
                 {
                     string path = reader.GetString(0), name = Path.GetFileName(path);
-                    if (!Regex.IsMatch(name, pattern) || (filename != null && name != filename) ||
+                    if ((filename != null && name != filename) ||
                         !string.Equals(path, folder + name, StringComparison.OrdinalIgnoreCase)) continue;
+                    if (full && !Regex.IsMatch(name, @"^NSRetail_FULL_[0-9]{8}_[0-9]{6}\.bak\z")) continue;
+                    if (!full && !IsManagedLogName(name))
+                    {
+                        UnexpectedLogs.Add(name);
+                        continue;
+                    }
                     backups.Add(new Backup { Path = path, Name = name, Id = reader.GetGuid(1).ToString(),
                         Database = reader.GetGuid(2), Fork = reader.GetGuid(3), LastLsn = reader.GetDecimal(4),
                         Started = reader.GetDateTime(5), Finished = reader.GetDateTime(6) });
