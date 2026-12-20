@@ -61,8 +61,6 @@ namespace NSRetailPOS.UI
                 dtMOPs.Columns.Add("MOPVALUE", typeof(decimal));
                 foreach (var mode in Utility.CounterPayments.Modes)
                 {
-                    // Preserve the existing warehouse-only B2C credit rule.
-                    if (mode.Name == "B2C Credit" && Convert.ToInt32(Utility.branchInfo.BranchID) != 45) continue;
                     dtMOPs.Rows.Add(mode.MopID, mode.Name, Received(mode.MopID));
                     rgPaymentModes.Properties.Items.Add(new RadioGroupItem(mode.MopID, mode.Name));
                 }
