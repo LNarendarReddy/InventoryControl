@@ -1,4 +1,7 @@
-﻿v4.3.2
+﻿v4.3.3
+-- Added Backup Status under Audit Reports. Check when the latest Warehouse and Cloud full backups were uploaded to Dropbox, their file sizes and whether they are up to date.
+
+v4.3.2
 -- Warehouse now checks the item list before assigning a "Buy selected item(s) get reward item" deal to one or all branches.
 -- Set the reward quantity to zero for buying-only deals. For a positive reward quantity, mark at least one item as a free item in View Items.
 -- You can edit buying and reward quantities in Create Deal. Warehouse blocks changes and item removals that would leave an assigned deal incomplete.
