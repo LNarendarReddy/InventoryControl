@@ -4,6 +4,8 @@ using DevExpress.XtraCharts.Designer.Native;
 using DevExpress.XtraEditors;
 using DevExpress.XtraRichEdit.Layout.Engine;
 using NSRetail.Utilities;
+using DevExpress.XtraLayout.Utils;
+using Newtonsoft.Json.Linq;
 using System;
 using System.Collections.Generic;
 using System.Data;
@@ -18,6 +20,8 @@ namespace NSRetail
         const string PriceSale = "SP";
         const string PriceOffer = "OP";
 
+        private readonly bool isCombo;
+        private int requiredQuantity;
         object OfferID = null;
         DataTable dtItems = new DataTable();
         bool isExcludeList;
@@ -27,7 +31,7 @@ namespace NSRetail
         object EditOfferItemMapID = null;
 
         public frmGroupItems(object OfferTypeId, object OfferName, 
-            object _OfferID, bool isExclude, object NOOfFreeItems)
+            object _OfferID, bool isExclude, object NOOfFreeItems, string offerTypeCode)
         {
             InitializeComponent();
 
@@ -37,7 +41,18 @@ namespace NSRetail
             gcItems.DataSource = dtItems = new OfferRepository().GetOfferItem(OfferID);
             chkIsFreeItem.Checked = false;
             chkIsFreeItem.Enabled = OfferTypeId.Equals(1006) && NOOfFreeItems != DBNull.Value && Convert.ToInt32(NOOfFreeItems) > 0;
-            rgPriceBasedOn.Enabled = OfferTypeId.Equals(1006);
+            isCombo = string.Equals(offerTypeCode, "COMBO", StringComparison.OrdinalIgnoreCase);
+            rgPriceBasedOn.Enabled = isCombo || OfferTypeId.Equals(1006);
+            lciRequiredQuantity.Visibility = isCombo ? LayoutVisibility.Always : LayoutVisibility.Never;
+            if (isCombo)
+            {
+                layoutControlItem7.Visibility = LayoutVisibility.Never;
+                lcbtnimport.Visibility = LayoutVisibility.Never;
+                labelControl1.Text = "Each product must match the selected MRP and required quantity.";
+                gridColumn30.Visible = false;
+                colRequiredQuantity.VisibleIndex = gridColumn21.VisibleIndex + 1;
+                layoutControlGroup1.Text = "Combo Item Configuration";
+            }
         }
 
         private void btnDelete_ButtonClick(object sender, DevExpress.XtraEditors.Controls.ButtonPressedEventArgs e)
@@ -193,7 +208,9 @@ namespace NSRetail
             EditRowHandle = gvItems.FocusedRowHandle;
             EditOfferItemMapID = gvItems.GetFocusedRowCellValue("OFFERITEMMAPID");
 
-            chkIsFreeItem.Checked = ToBoolean(gvItems.GetFocusedRowCellValue("IsFreeItem"));
+            if (isCombo)
+                txtRequiredQuantity.EditValue = gvItems.GetFocusedRowCellValue("RequiredQuantity");
+            chkIsFreeItem.Checked = !isCombo && ToBoolean(gvItems.GetFocusedRowCellValue("IsFreeItem"));
             cmbItemCode.EditValue = gvItems.GetFocusedRowCellValue("ITEMPRICEID");
             txtNoOfPieces.EditValue = gvItems.GetFocusedRowCellValue("NUMBEROFPIECES");
             rgPriceBasedOn.EditValue = gvItems.GetFocusedRowCellValue("PriceBasedOn");
@@ -216,17 +233,28 @@ namespace NSRetail
 
         private string BuildOfferItemConfigJson()
         {
-            return Newtonsoft.Json.JsonConvert.SerializeObject(new
+            var config = JObject.FromObject(new
             {
-                IsFreeItem = chkIsFreeItem.Checked ? 1 : 0,
+                IsFreeItem = !isCombo && chkIsFreeItem.Checked ? 1 : 0,
                 ItemPriceID = cmbItemCode.EditValue,
                 PriceBasedOn = rgPriceBasedOn.EditValue,
                 OfferPrice = txtOfferPrice.EditValue
             });
+            if (isCombo) config["RequiredQuantity"] = requiredQuantity;
+            return config.ToString(Newtonsoft.Json.Formatting.None);
         }
 
         private bool ValidateOfferItemConfig()
         {
+            if (isCombo && (!int.TryParse(Convert.ToString(txtRequiredQuantity.EditValue), out requiredQuantity)
+                || requiredQuantity < 1))
+            {
+                XtraMessageBox.Show("Required Quantity must be a positive whole number.",
+                    "Combo Offer", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                txtRequiredQuantity.Focus();
+                return false;
+            }
+
             if (Convert.ToString(rgPriceBasedOn.EditValue) == PriceOffer &&
                 (txtOfferPrice.EditValue == null || string.IsNullOrWhiteSpace(txtOfferPrice.Text)))
             {
@@ -242,6 +270,14 @@ namespace NSRetail
                 decimal offerPrice;
                 decimal mrp;
                 object mrpValue = GetSelectedItemValue("MRP");
+
+                if (isCombo && (!decimal.TryParse(Convert.ToString(txtOfferPrice.EditValue), out offerPrice) || offerPrice < 0))
+                {
+                    XtraMessageBox.Show("Enter an offer price of zero or more.",
+                        "Combo Offer", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    txtOfferPrice.Focus();
+                    return false;
+                }
 
                 if (decimal.TryParse(Convert.ToString(txtOfferPrice.EditValue), out offerPrice) &&
                     mrpValue != null && mrpValue != DBNull.Value &&
@@ -272,6 +308,7 @@ namespace NSRetail
         private void ResetEntryControls()
         {
             cmbItemCode.EditValue = null;
+            txtRequiredQuantity.EditValue = 1;
             rgPriceBasedOn.EditValue = PriceMRP;
             txtOfferPrice.EditValue = null;
         }
@@ -288,6 +325,7 @@ namespace NSRetail
 
         private void SetOfferGridValues(int rowHandle)
         {
+            if (isCombo) gvItems.SetRowCellValue(rowHandle, "RequiredQuantity", requiredQuantity);
             gvItems.SetRowCellValue(rowHandle, "IsFreeItem", chkIsFreeItem.Checked);
             gvItems.SetRowCellValue(rowHandle, "OfferItemType", GetOfferItemTypeText());
             gvItems.SetRowCellValue(rowHandle, "PriceBasedOn", rgPriceBasedOn.EditValue);

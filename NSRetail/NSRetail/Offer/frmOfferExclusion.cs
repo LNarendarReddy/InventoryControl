@@ -1,34 +1,23 @@
 ﻿using DataAccess;
 using DevExpress.XtraEditors;
-using DevExpress.XtraEditors.DXErrorProvider;
-using Entity;
 using NSRetail.Utilities;
 using System;
-using System.Collections.Generic;
-using System.ComponentModel;
 using System.Data;
-using System.Drawing;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 using System.Windows.Forms;
-using static DevExpress.XtraEditors.Filtering.DataItemsExtension;
-using static Dropbox.Api.TeamLog.MemberRemoveActionType;
 
 namespace NSRetail
 {
-    public partial class frmOfferExclusion : DevExpress.XtraEditors.XtraForm
+    public partial class frmOfferExclusion : XtraForm
     {
-        object OfferID = null;
-        DataTable dtItems = new DataTable();
-        bool isCategory = false;
-        public frmOfferExclusion(object OfferName, object _OfferID = null)
+        private readonly object offerId;
+        private readonly OfferRepository repository = new OfferRepository();
+
+        public frmOfferExclusion(object offerName, object offerId)
         {
             InitializeComponent();
-
-            this.Text = ("Offer Exclude Items - ") + OfferName;
-            OfferID = _OfferID;
-            gcItems.DataSource = dtItems = new OfferRepository().GetOfferExclusion(OfferID);
+            Text = "Offer Exclusion - " + offerName;
+            this.offerId = offerId;
+            gcItems.DataSource = repository.GetOfferExclusion(offerId);
         }
 
         private void frmOfferExclusion_Load(object sender, EventArgs e)
@@ -44,56 +33,46 @@ namespace NSRetail
 
         private void btnAdd_Click(object sender, EventArgs e)
         {
-            if (string.IsNullOrEmpty(cmbItemCode.EditValue?.ToString()))
-                return;
-            gvItems.GridControl.BindingContext = new BindingContext();
-            gvItems.GridControl.DataSource = dtItems;
-            if (gvItems.LocateByValue("EXCLUSIONID", cmbItemCode.EditValue) >= 0)
-            {
-                XtraMessageBox.Show("Item Already Exists!");
-                cmbItemCode.EditValue = null;
-                cmbItemCode.Focus();
-                return;
-            }
-            else
-            {
-                isCategory = false;
-                gvItems.AddNewRow();
-            }
-
-            gvItems.GridControl.BindingContext = new BindingContext();
-            gvItems.GridControl.DataSource = dtItems;
-            int rowHandle = gvItems.LocateByValue("EXCLUSIONID", cmbItemCode.EditValue);
-            cmbItemCode.EditValue = null;
-            cmbItemCode.Focus();
-            gvItems.FocusedRowHandle = rowHandle;
+            AddExclusion(cmbItemCode, false);
         }
 
         private void btnAddCategory_Click(object sender, EventArgs e)
         {
-            if (gluCategory.EditValue == null)
-                return;
-            gvItems.GridControl.BindingContext = new BindingContext();
-            gvItems.GridControl.DataSource = dtItems;
-            if (gvItems.LocateByValue("EXCLUSIONID", gluCategory.EditValue) >= 0)
-            {
-                XtraMessageBox.Show("Category already exists!");
-                gluCategory.EditValue = null;
-                gluCategory.Focus();
-                return;
-            }
-            else
-            {
-                isCategory = true;
-                gvItems.AddNewRow();
-            }
+            AddExclusion(gluCategory, true);
+        }
 
-            gvItems.GridControl.BindingContext = new BindingContext();
-            gvItems.GridControl.DataSource = dtItems;
-            int rowHandle = gvItems.LocateByValue("EXCLUSIONID", gluCategory.EditValue);
-            gluCategory.EditValue = null;
-            gluCategory.Focus();
-            gvItems.FocusedRowHandle = rowHandle;
+        private void AddExclusion(BaseEdit selector, bool isCategory)
+        {
+            if (selector.EditValue == null || selector.EditValue == DBNull.Value)
+                return;
+
+            try
+            {
+                int id = Convert.ToInt32(selector.EditValue);
+                string type = isCategory ? "CATEGORY" : "ITEM";
+                var items = (DataTable)gcItems.DataSource;
+                foreach (DataRow row in items.Rows)
+                {
+                    if (row.RowState == DataRowState.Deleted || !Equals(row["EXCLUSIONID"], id)
+                        || !Equals(row["EXCLUSIONTYPE"], type))
+                        continue;
+
+                    XtraMessageBox.Show(isCategory ? "Category already excluded." : "Item already excluded.");
+                    selector.EditValue = null;
+                    selector.Focus();
+                    return;
+                }
+
+                int savedId = repository.SaveOfferExclusion(offerId, id, Utility.UserID, isCategory);
+                gcItems.DataSource = repository.GetOfferExclusion(offerId);
+                gvItems.FocusedRowHandle = gvItems.LocateByValue("OFFEREXCLUSIONID", savedId);
+                selector.EditValue = null;
+                selector.Focus();
+            }
+            catch (Exception ex)
+            {
+                ErrorManagement.ErrorMgmt.ShowError(ex);
+            }
         }
 
         private void btnDelete_ButtonClick(object sender, DevExpress.XtraEditors.Controls.ButtonPressedEventArgs e)
@@ -105,7 +84,7 @@ namespace NSRetail
             try
             {
                 if (gvItems.FocusedRowHandle < 0) return;
-                new OfferRepository().DeleteOfferExclusion(gvItems.GetFocusedRowCellValue("OFFEREXCLUSIONID"), Utility.UserID);
+                repository.DeleteOfferExclusion(gvItems.GetFocusedRowCellValue("OFFEREXCLUSIONID"), Utility.UserID);
                 gvItems.DeleteRow(gvItems.FocusedRowHandle);
             }
             catch (Exception ex)
@@ -114,40 +93,15 @@ namespace NSRetail
             }
         }
 
-        private void frmOfferExclusion_KeyPress(object sender, KeyPressEventArgs e)
+        protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
         {
-            if (e.KeyChar == (char)Keys.Escape)
-                this.Close();
-        }
-
-        private void gvItems_InitNewRow(object sender, DevExpress.XtraGrid.Views.Grid.InitNewRowEventArgs e)
-        {
-            int OFFEREXCLUSIONID = new OfferRepository().SaveOfferExclusion(
-                OfferID,
-                isCategory ? gluCategory.EditValue : cmbItemCode.EditValue, 
-                Utility.UserID, 
-                isCategory);
-            gvItems.SetRowCellValue(e.RowHandle, "OFFEREXCLUSIONID", OFFEREXCLUSIONID);
-            gvItems.SetRowCellValue(e.RowHandle, "OFFERID", OfferID);
-            gvItems.SetRowCellValue(e.RowHandle, "EXCLUSIONID", isCategory ? gluCategory.EditValue : cmbItemCode.EditValue);
-            if (isCategory)
+            if (keyData == Keys.Escape && !cmbItemCode.IsPopupOpen && !gluCategory.IsPopupOpen)
             {
-                gvItems.SetRowCellValue(e.RowHandle, "EXCLUSIONNAME", gluCategory.Text);
+                Close();
+                return true;
             }
-            else
-            {
-                int rowhandle = cmbItemCodeView.LocateByValue("ITEMCODEID", cmbItemCode.EditValue);
-                gvItems.SetRowCellValue(e.RowHandle, "EXCLUSIONNAME", cmbItemCodeView.GetRowCellValue(rowhandle, "ITEMNAME"));
-            }
-            gvItems.SetRowCellValue(e.RowHandle, "EXCLUSIONCODE", isCategory ? gluCategory.Text : cmbItemCode.Text);
-            gvItems.SetRowCellValue(e.RowHandle, "EXCLUSIONTYPE", isCategory ? "CATEGORY" : "ITEM");
-            gvItems.SetRowCellValue(e.RowHandle, "CREATEDBY", Utility.FullName);
-            gvItems.SetRowCellValue(e.RowHandle, "CREATEDDATE", DateTime.Now);
-        }
 
-        private void btnImport_Click(object sender, EventArgs e)
-        {
-
+            return base.ProcessCmdKey(ref msg, keyData);
         }
     }
 }

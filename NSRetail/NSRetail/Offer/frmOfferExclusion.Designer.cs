@@ -153,7 +153,6 @@
             this.btnImport.TabIndex = 2;
             this.btnImport.Tag = "C6962AD0-40F6-416F-B746-F090058E1CBD::Execute";
             this.btnImport.Text = "Import Items";
-            this.btnImport.Click += new System.EventHandler(this.btnImport_Click);
             // 
             // btnAdd
             // 
@@ -320,7 +319,6 @@
             this.gvItems.Name = "gvItems";
             this.gvItems.OptionsNavigation.AutoFocusNewRow = true;
             this.gvItems.OptionsView.ShowGroupPanel = false;
-            this.gvItems.InitNewRow += new DevExpress.XtraGrid.Views.Grid.InitNewRowEventHandler(this.gvItems_InitNewRow);
             // 
             // gridColumn1
             // 
@@ -527,6 +525,7 @@
             this.lcbtnimport.SizeConstraintsType = DevExpress.XtraLayout.SizeConstraintsType.Custom;
             this.lcbtnimport.TextSize = new System.Drawing.Size(0, 0);
             this.lcbtnimport.TextVisible = false;
+            this.lcbtnimport.Visibility = DevExpress.XtraLayout.Utils.LayoutVisibility.Never;
             // 
             // layoutControlGroup2
             // 
@@ -577,7 +576,6 @@
             this.Name = "frmOfferExclusion";
             this.Text = "Offer Exclusion";
             this.Load += new System.EventHandler(this.frmOfferExclusion_Load);
-            this.KeyPress += new System.Windows.Forms.KeyPressEventHandler(this.frmOfferExclusion_KeyPress);
             ((System.ComponentModel.ISupportInitialize)(this.layoutControl1)).EndInit();
             this.layoutControl1.ResumeLayout(false);
             ((System.ComponentModel.ISupportInitialize)(this.cmbItemCode.Properties)).EndInit();

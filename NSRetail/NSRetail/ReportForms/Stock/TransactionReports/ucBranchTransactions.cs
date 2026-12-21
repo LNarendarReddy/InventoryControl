@@ -69,6 +69,7 @@ namespace NSRetail.ReportForms.Stock.TransactionReports
             {
                 IncludeSettingsCollection.Add(new IncludeSettings("Reason", "IncludeReason", new List<string> { "Reason", "DestinationBranch" }));
                 IncludeSettingsCollection.Add(new IncludeSettings("Refund Number", "IncludeRefundNumber", new List<string> { "BREFUNDNUMBER" }));
+                IncludeSettingsCollection.Add(new IncludeSettings("Description", "IncludeDescription", new List<string> { "Description" }, false));
             }
 
             if (ReportType != "C")

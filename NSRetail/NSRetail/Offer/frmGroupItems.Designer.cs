@@ -47,6 +47,9 @@
             this.chkIsFreeItem = new DevExpress.XtraEditors.CheckEdit();
             this.txtOfferPrice = new DevExpress.XtraEditors.TextEdit();
             this.rgPriceBasedOn = new DevExpress.XtraEditors.RadioGroup();
+            this.txtRequiredQuantity = new DevExpress.XtraEditors.TextEdit();
+            this.lciRequiredQuantity = new DevExpress.XtraLayout.LayoutControlItem();
+            this.colRequiredQuantity = new DevExpress.XtraGrid.Columns.GridColumn();
             this.txtNoOfPieces = new DevExpress.XtraEditors.TextEdit();
             this.btnImport = new DevExpress.XtraEditors.SimpleButton();
             this.btnAdd = new DevExpress.XtraEditors.SimpleButton();
@@ -106,6 +109,8 @@
             ((System.ComponentModel.ISupportInitialize)(this.txtOfferPrice.Properties)).BeginInit();
             ((System.ComponentModel.ISupportInitialize)(this.rgPriceBasedOn.Properties)).BeginInit();
             ((System.ComponentModel.ISupportInitialize)(this.txtNoOfPieces.Properties)).BeginInit();
+            ((System.ComponentModel.ISupportInitialize)(this.txtRequiredQuantity.Properties)).BeginInit();
+            ((System.ComponentModel.ISupportInitialize)(this.lciRequiredQuantity)).BeginInit();
             ((System.ComponentModel.ISupportInitialize)(this.cmbItemCode.Properties)).BeginInit();
             ((System.ComponentModel.ISupportInitialize)(this.cmbItemCodeView)).BeginInit();
             ((System.ComponentModel.ISupportInitialize)(this.gcItems)).BeginInit();
@@ -149,6 +154,7 @@
             this.layoutControl1.Controls.Add(this.chkIsFreeItem);
             this.layoutControl1.Controls.Add(this.txtOfferPrice);
             this.layoutControl1.Controls.Add(this.rgPriceBasedOn);
+            this.layoutControl1.Controls.Add(this.txtRequiredQuantity);
             this.layoutControl1.Controls.Add(this.txtNoOfPieces);
             this.layoutControl1.Controls.Add(this.btnImport);
             this.layoutControl1.Controls.Add(this.btnAdd);
@@ -212,6 +218,18 @@
             this.rgPriceBasedOn.TabIndex = 2;
             this.rgPriceBasedOn.SelectedIndexChanged += new System.EventHandler(this.rgPriceBasedOn_SelectedIndexChanged);
             // 
+            // txtRequiredQuantity
+            //
+            this.txtRequiredQuantity.EditValue = 1;
+            this.txtRequiredQuantity.EnterMoveNextControl = true;
+            this.txtRequiredQuantity.Location = new System.Drawing.Point(630, 123);
+            this.txtRequiredQuantity.Name = "txtRequiredQuantity";
+            this.txtRequiredQuantity.Properties.MaskSettings.Set("MaskManagerType", typeof(DevExpress.Data.Mask.NumericMaskManager));
+            this.txtRequiredQuantity.Properties.MaskSettings.Set("mask", "d");
+            this.txtRequiredQuantity.Size = new System.Drawing.Size(105, 20);
+            this.txtRequiredQuantity.StyleController = this.layoutControl1;
+            this.txtRequiredQuantity.TabIndex = 4;
+            //
             // txtNoOfPieces
             // 
             this.txtNoOfPieces.EnterMoveNextControl = true;
@@ -426,6 +444,7 @@
             this.gridColumn8,
             this.gcDelete,
             this.gridColumn21,
+            this.colRequiredQuantity,
             this.gridColumn9,
             this.gridColumn22,
             this.gridColumn23,
@@ -562,6 +581,14 @@
             this.btnDelete.TextEditStyle = DevExpress.XtraEditors.Controls.TextEditStyles.HideTextEditor;
             this.btnDelete.ButtonClick += new DevExpress.XtraEditors.Controls.ButtonPressedEventHandler(this.btnDelete_ButtonClick);
             // 
+            // colRequiredQuantity
+            //
+            this.colRequiredQuantity.Caption = "Required Qty";
+            this.colRequiredQuantity.FieldName = "RequiredQuantity";
+            this.colRequiredQuantity.Name = "colRequiredQuantity";
+            this.colRequiredQuantity.OptionsColumn.AllowEdit = false;
+            this.colRequiredQuantity.Width = 90;
+            //
             // gridColumn21
             // 
             this.gridColumn21.Caption = "Offer Threshold";
@@ -686,6 +713,7 @@
             this.emptySpaceItem1,
             this.lcbtnimport,
             this.layoutControlItem7,
+            this.lciRequiredQuantity,
             this.layoutControlItem8});
             this.layoutControlGroup1.Location = new System.Drawing.Point(0, 0);
             this.layoutControlGroup1.Name = "layoutControlGroup1";
@@ -751,9 +779,9 @@
             // emptySpaceItem1
             // 
             this.emptySpaceItem1.AllowHotTrack = false;
-            this.emptySpaceItem1.Location = new System.Drawing.Point(513, 78);
+            this.emptySpaceItem1.Location = new System.Drawing.Point(723, 78);
             this.emptySpaceItem1.Name = "emptySpaceItem1";
-            this.emptySpaceItem1.Size = new System.Drawing.Size(271, 48);
+            this.emptySpaceItem1.Size = new System.Drawing.Size(61, 48);
             this.emptySpaceItem1.TextSize = new System.Drawing.Size(0, 0);
             // 
             // lcbtnimport
@@ -769,6 +797,16 @@
             this.lcbtnimport.TextSize = new System.Drawing.Size(0, 0);
             this.lcbtnimport.TextVisible = false;
             // 
+            // lciRequiredQuantity
+            //
+            this.lciRequiredQuantity.Control = this.txtRequiredQuantity;
+            this.lciRequiredQuantity.Location = new System.Drawing.Point(513, 78);
+            this.lciRequiredQuantity.Name = "lciRequiredQuantity";
+            this.lciRequiredQuantity.Padding = new DevExpress.XtraLayout.Utils.Padding(5, 5, 6, 6);
+            this.lciRequiredQuantity.Size = new System.Drawing.Size(210, 48);
+            this.lciRequiredQuantity.Text = "Required Quantity";
+            this.lciRequiredQuantity.TextSize = new System.Drawing.Size(83, 14);
+            //
             // layoutControlItem7
             // 
             this.layoutControlItem7.Control = this.chkIsFreeItem;
@@ -807,6 +845,8 @@
             ((System.ComponentModel.ISupportInitialize)(this.txtOfferPrice.Properties)).EndInit();
             ((System.ComponentModel.ISupportInitialize)(this.rgPriceBasedOn.Properties)).EndInit();
             ((System.ComponentModel.ISupportInitialize)(this.txtNoOfPieces.Properties)).EndInit();
+            ((System.ComponentModel.ISupportInitialize)(this.txtRequiredQuantity.Properties)).EndInit();
+            ((System.ComponentModel.ISupportInitialize)(this.lciRequiredQuantity)).EndInit();
             ((System.ComponentModel.ISupportInitialize)(this.cmbItemCode.Properties)).EndInit();
             ((System.ComponentModel.ISupportInitialize)(this.cmbItemCodeView)).EndInit();
             ((System.ComponentModel.ISupportInitialize)(this.gcItems)).EndInit();
@@ -865,6 +905,9 @@
         private DevExpress.XtraGrid.Columns.GridColumn gridColumn20;
         private DevExpress.XtraEditors.SimpleButton btnImport;
         private DevExpress.XtraLayout.LayoutControlItem lcbtnimport;
+        private DevExpress.XtraEditors.TextEdit txtRequiredQuantity;
+        private DevExpress.XtraLayout.LayoutControlItem lciRequiredQuantity;
+        private DevExpress.XtraGrid.Columns.GridColumn colRequiredQuantity;
         private DevExpress.XtraEditors.TextEdit txtNoOfPieces;
         private DevExpress.XtraLayout.LayoutControlItem layoutControlItem4;
         private DevExpress.XtraEditors.DXErrorProvider.DXValidationProvider dxValidationProvider1;

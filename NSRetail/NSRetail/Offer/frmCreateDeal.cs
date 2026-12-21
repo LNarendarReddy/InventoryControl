@@ -15,6 +15,12 @@ namespace NSRetail
         private const int OfferTypeBuyItemsFreeItems = 1006;
         private const int OfferTypeBuyNGetN = 1010;
 
+        private DataRow SelectedDealType => (cmbOfferType.Properties.DataSource as DataTable)?.Rows
+            .Cast<DataRow>().FirstOrDefault(row => Equals(row["OFFERTYPEID"], cmbOfferType.EditValue));
+
+        private bool IsCombo => string.Equals(Convert.ToString(SelectedDealType?["OFFERTYPECODE"]),
+            "COMBO", StringComparison.OrdinalIgnoreCase);
+
         public Offer offer { get; set; }
         public bool IsSave = false;
         
@@ -53,8 +59,9 @@ namespace NSRetail
                 cmbOfferType.Enabled = false;
                 txtOfferValue.Enabled = false;
                 cmbFreeItemCode.Enabled = false;
-                txtNumberOfItems.Enabled = Equals(offer.OfferTypeID, OfferTypeBuyItemsFreeItems);
-                txtNumberOfFreeItems.Enabled = txtNumberOfItems.Enabled;
+                txtNumberOfFreeItems.Enabled = Equals(offer.OfferTypeID, OfferTypeBuyItemsFreeItems);
+                txtNumberOfItems.Enabled = IsCombo || txtNumberOfFreeItems.Enabled;
+                SetComboLayout();
                 txtFreeItemPrice.Enabled = false;
             }
         }
@@ -87,7 +94,16 @@ namespace NSRetail
                     return;
                 }
 
-                if (txtNumberOfItems.Enabled && ToInt(txtNumberOfItems.EditValue) <= 0)
+                int minimumProducts = ToInt(txtNumberOfItems.EditValue);
+                if (IsCombo && minimumProducts < 2)
+                {
+                    XtraMessageBox.Show("Enter at least two different products for a combo.",
+                        "Combo Offer", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    txtNumberOfItems.Focus();
+                    return;
+                }
+
+                if (txtNumberOfItems.Enabled && minimumProducts <= 0)
                 {
                     XtraMessageBox.Show("Number of items must be greater than zero", "Invalid", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     txtNumberOfItems.Focus();
@@ -130,7 +146,7 @@ namespace NSRetail
                 offer.StartDate = dtpStartDate.EditValue;
                 offer.EndDate = dtpEndDate.EditValue;
                 offer.OfferTypeID = cmbOfferType.EditValue;
-                DataRowView dataRow = cmbOfferType.GetSelectedDataRow() as DataRowView;
+                DataRow dataRow = SelectedDealType;
                 offer.OfferTypeCode = dataRow["OFFERTYPECODE"];
                 offer.OfferTypeName = cmbOfferType.Text;
                 offer.AppliesToID = 1;
@@ -145,10 +161,10 @@ namespace NSRetail
                     offer.ItemCode = idataRow["ITEMCODE"];
                     offer.ItemName = idataRow["ITEMNAME"];
                 }
-                offer.NumberOfItems = txtNumberOfItems.EditValue;
+                offer.NumberOfItems = IsCombo ? minimumProducts : txtNumberOfItems.EditValue;
                 offer.UserID = Utility.UserID;
                 offer.OfferThresholdPrice = txtFreeItemPrice.EditValue;
-                offer.NumberOfFreeItems = txtNumberOfFreeItems.EditValue;
+                offer.NumberOfFreeItems = IsCombo ? 0 : txtNumberOfFreeItems.EditValue;
                 offer.OfferID = new OfferRepository().SaveOffer(offer);
                 this.IsSave = true;
                 this.Close();
@@ -168,13 +184,29 @@ namespace NSRetail
             this.Close();
         }
 
+        private void SetComboLayout()
+        {
+            layoutControlGroup3.Visibility = IsCombo
+                ? DevExpress.XtraLayout.Utils.LayoutVisibility.Never
+                : DevExpress.XtraLayout.Utils.LayoutVisibility.Always;
+            layoutControlGroup2.Text = IsCombo ? "Buying Requirement (different products)" : "Buying Requirement";
+            txtNumberOfItems.Properties.MaskSettings.Set("mask", IsCombo ? "d" : "n");
+        }
+
         private void cmbOfferType_EditValueChanged(object sender, EventArgs e)
         {
             if (Convert.ToInt32(offer.OfferID) > 0)
                 return;
-                txtOfferValue.Enabled = true;
+            SetComboLayout();
             layoutControlItem14.Text = "Offer Value";
             DisableControls();
+
+            if (cmbOfferType.EditValue == null) return;
+            if (IsCombo)
+            {
+                txtNumberOfItems.Enabled = true;
+                return;
+            }
 
             if (cmbOfferType.EditValue.Equals(1) ||
                 cmbOfferType.EditValue.Equals(2) ||

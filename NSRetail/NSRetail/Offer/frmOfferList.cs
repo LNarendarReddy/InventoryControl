@@ -136,7 +136,8 @@ namespace NSRetail
                 gvOffer.GetFocusedRowCellValue("OFFERNAME"),
                 gvOffer.GetFocusedRowCellValue("OFFERID"), 
                 gvOffer.GetFocusedRowCellValue("AppliesToID").Equals(3),
-                gvOffer.GetFocusedRowCellValue("NUMBEROFFREEITEMS"))
+                gvOffer.GetFocusedRowCellValue("NUMBEROFFREEITEMS"),
+                Convert.ToString(gvOffer.GetFocusedRowCellValue("OFFERTYPECODE")))
             { 
                 ShowInTaskbar = false,
                 StartPosition = FormStartPosition.CenterScreen
@@ -157,18 +158,11 @@ namespace NSRetail
             gcOfferThresholdPrice.Visible = !_IsDeal;
             gcNoOfItems.Visible = true;
             gcNoOfFreeItems.Visible = _IsDeal;
-
-            gcDelete.VisibleIndex = gvOffer.VisibleColumns.Count;
-            gcViewBranches.VisibleIndex = gvOffer.VisibleColumns.Count - 1;
+            gcViewItems.Visible = _IsDeal;
+            gcOfferExclusion.Visible = _IsDeal;
 
             if (_IsDeal)
             {
-                gcViewItems.Visible = true;
-                //gcOfferExclusion.Visible = _IsDeal;
-                //gcOfferExclusion.VisibleIndex = gvOffer.VisibleColumns.Count - 2;
-                gcViewItems.VisibleIndex = gvOffer.VisibleColumns.Count - 2;
-                gcEdit.VisibleIndex = gvOffer.VisibleColumns.Count - 3;
-
                 gcOfferName.Caption = "Deal Name";
                 gcOfferCode.Caption = "Deal Code";
                 gcOfferType.Caption = "Deal Type";
@@ -180,16 +174,14 @@ namespace NSRetail
             }
             else
             {
-                gcEdit.VisibleIndex = gvOffer.VisibleColumns.Count - 2;
                 offerType = OfferType.Category;
-
-
             }
 
             string accessIdentifier = _IsDeal ? "AE372AD7-249C-4355-8529-1233FEB89C98" : "72F4C2BA-5F86-404F-BC27-3B4970AF5E6A";
 
             btnNew.Tag = $"{accessIdentifier}::Create";
             gcEdit.Tag = $"{accessIdentifier}::Update";
+            gcOfferExclusion.Tag = gcEdit.Tag;
             gcDelete.Tag = $"{accessIdentifier}::Delete";
             gcViewBranches.Tag = _IsDeal ? "978FF449-7E8D-41F6-AFE7-C136154B8227" : "B076FE8D-4982-4A73-ADC6-58E2EDE1280D";
 
@@ -198,6 +190,11 @@ namespace NSRetail
         }
         private void gvOffer_ShowingEditor(object sender, System.ComponentModel.CancelEventArgs e)
         {
+            if (gvOffer.FocusedColumn == gcOfferExclusion)
+            {
+                e.Cancel = !CanEditExclusions(gvOffer.FocusedRowHandle);
+                return;
+            }
             e.Cancel = (gvOffer.FocusedColumn == gcEdit ||
                 gvOffer.FocusedColumn == gcViewBranches ||
                 gvOffer.FocusedColumn == gcViewItems) &&
@@ -211,9 +208,24 @@ namespace NSRetail
         {
             gcOffer.ShowRibbonPrintPreview();
         }
+        private bool CanEditExclusions(int rowHandle)
+        {
+            return _IsDeal && rowHandle >= 0
+                && Equals(gvOffer.GetRowCellValue(rowHandle, "OFFERTYPEID"), 1004)
+                && string.IsNullOrEmpty(Convert.ToString(gvOffer.GetRowCellValue(rowHandle, "BASEOFFERID")))
+                && string.IsNullOrEmpty(Convert.ToString(gvOffer.GetRowCellValue(rowHandle, "DELETEDDATE")))
+                && AccessUtility.HasAccess(gcOfferExclusion.Tag?.ToString());
+        }
+
+        private void gvOffer_CustomDrawCell(object sender, DevExpress.XtraGrid.Views.Base.RowCellCustomDrawEventArgs e)
+        {
+            if (e.Column == gcOfferExclusion && !CanEditExclusions(e.RowHandle))
+                e.Handled = true;
+        }
+
         private void btnExclussion_ButtonClick(object sender, DevExpress.XtraEditors.Controls.ButtonPressedEventArgs e)
         {
-            if(!_IsDeal)
+            if (!CanEditExclusions(gvOffer.FocusedRowHandle))
                 return;
             frmOfferExclusion obj = new frmOfferExclusion(gvOffer.GetFocusedRowCellValue("OFFERNAME"),gvOffer.GetFocusedRowCellValue("OFFERID"))
             {

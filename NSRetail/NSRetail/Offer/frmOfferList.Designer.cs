@@ -220,6 +220,7 @@
             this.gvOffer.Name = "gvOffer";
             this.gvOffer.OptionsView.ShowFooter = true;
             this.gvOffer.OptionsView.ShowGroupPanel = false;
+            this.gvOffer.CustomDrawCell += new DevExpress.XtraGrid.Views.Base.RowCellCustomDrawEventHandler(this.gvOffer_CustomDrawCell);
             this.gvOffer.ShowingEditor += new System.ComponentModel.CancelEventHandler(this.gvOffer_ShowingEditor);
             this.gvOffer.InitNewRow += new DevExpress.XtraGrid.Views.Grid.InitNewRowEventHandler(this.gvOffer_InitNewRow);
             // 
@@ -411,6 +412,8 @@
             this.gcSKUCode.Caption = "SKU Code";
             this.gcSKUCode.FieldName = "SKUCODE";
             this.gcSKUCode.Name = "gcSKUCode";
+            this.gcSKUCode.Visible = true;
+            this.gcSKUCode.VisibleIndex = 12;
             this.gcSKUCode.OptionsColumn.AllowEdit = false;
             // 
             // gcItemCode
@@ -418,6 +421,8 @@
             this.gcItemCode.Caption = "Item Code";
             this.gcItemCode.FieldName = "ITEMCODE";
             this.gcItemCode.Name = "gcItemCode";
+            this.gcItemCode.Visible = true;
+            this.gcItemCode.VisibleIndex = 13;
             this.gcItemCode.OptionsColumn.AllowEdit = false;
             // 
             // gcItemName
@@ -425,6 +430,8 @@
             this.gcItemName.Caption = "Item Name";
             this.gcItemName.FieldName = "ITEMNAME";
             this.gcItemName.Name = "gcItemName";
+            this.gcItemName.Visible = true;
+            this.gcItemName.VisibleIndex = 14;
             this.gcItemName.OptionsColumn.AllowEdit = false;
             // 
             // gcNoOfItems
@@ -488,7 +495,7 @@
             this.gcViewBranches.MinWidth = 23;
             this.gcViewBranches.Name = "gcViewBranches";
             this.gcViewBranches.Visible = true;
-            this.gcViewBranches.VisibleIndex = 13;
+            this.gcViewBranches.VisibleIndex = 19;
             this.gcViewBranches.Width = 80;
             // 
             // btnViewBranches
@@ -511,6 +518,8 @@
             this.gcViewItems.ColumnEdit = this.btnViewItems;
             this.gcViewItems.MinWidth = 23;
             this.gcViewItems.Name = "gcViewItems";
+            this.gcViewItems.Visible = true;
+            this.gcViewItems.VisibleIndex = 17;
             this.gcViewItems.Tag = "88ED5D64-B60C-4BC7-BF34-4CE1F0D665B1";
             this.gcViewItems.Width = 64;
             // 
@@ -535,7 +544,7 @@
             this.gcEdit.MinWidth = 23;
             this.gcEdit.Name = "gcEdit";
             this.gcEdit.Visible = true;
-            this.gcEdit.VisibleIndex = 12;
+            this.gcEdit.VisibleIndex = 16;
             this.gcEdit.Width = 64;
             // 
             // btnEdit
@@ -559,7 +568,7 @@
             this.gcDelete.MinWidth = 23;
             this.gcDelete.Name = "gcDelete";
             this.gcDelete.Visible = true;
-            this.gcDelete.VisibleIndex = 14;
+            this.gcDelete.VisibleIndex = 20;
             this.gcDelete.Width = 73;
             // 
             // btnDelete
@@ -595,6 +604,9 @@
             this.gcOfferExclusion.Caption = "Offer Exclusion";
             this.gcOfferExclusion.ColumnEdit = this.btnExclussion;
             this.gcOfferExclusion.Name = "gcOfferExclusion";
+            this.gcOfferExclusion.Visible = true;
+            this.gcOfferExclusion.VisibleIndex = 18;
+            this.gcOfferExclusion.OptionsColumn.ShowInCustomizationForm = false;
             // 
             // btnExclussion
             // 
@@ -611,6 +623,8 @@
             this.gcMRP.Caption = "MRP";
             this.gcMRP.FieldName = "MRP";
             this.gcMRP.Name = "gcMRP";
+            this.gcMRP.Visible = true;
+            this.gcMRP.VisibleIndex = 15;
             this.gcMRP.OptionsColumn.AllowEdit = false;
             // 
             // gcNoOfFreeItems

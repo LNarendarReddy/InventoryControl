@@ -60,6 +60,12 @@ namespace NSRetail.ReportForms.Stock.StockReports
                 , { "TOTALAVGCOSTPRICEWT", "Total Avg. CP With Tax" }
             };
 
+            if (reportType == StockAsOnDateReportType.DamageAndWastage)
+            {
+                columnHeaders.Add("LATESTSUPPLIERNAME", "Supplier Name (Latest Supplier)");
+                columnHeaders.Add("REFUNDPATH", "Refund Path");
+            }
+
             SetFocusControls(dtAsOnDate, cmbItemCode, columnHeaders);
 
             dtAsOnDate.EditValue = DateTime.Today;
@@ -94,6 +100,14 @@ namespace NSRetail.ReportForms.Stock.StockReports
                     }, true),
                 new IncludeSettings("Brand & Manufacturer", "IncludeBrand", new List<string>{ "BRANDNAME", "MANUFACTURERNAME" }, false),
             };
+
+            if (reportType == StockAsOnDateReportType.DamageAndWastage)
+            {
+                IncludeSettingsCollection.Add(new IncludeSettings("Latest Supplier", "IncludeLatestSupplier",
+                    new List<string> { "LATESTSUPPLIERNAME" }, false));
+                IncludeSettingsCollection.Add(new IncludeSettings("Refund Path", "IncludeRefundPath",
+                    new List<string> { "REFUNDPATH" }, false));
+            }
         }
 
         public override object GetData()

@@ -1,4 +1,12 @@
-﻿v4.3.3
+﻿v4.3.4
+-- Create a Combo Offer with at least two different products. In View Items, set the MRP, required quantity and pricing for each product.
+-- In Deals, use Offer Exclusion on Bill Value deals to exclude individual item codes or entire categories from the qualifying bill amount.
+-- Stock as on Date (Damage & Wastage) now has separate options for Latest Supplier and Refund Path (RTV or NRTV). Latest Supplier always shows the current supplier, even for past report dates.
+-- In Branch Refunds, select Description to see refund notes and any approval or rejection remarks.
+-- Stores and Warehouse can select Quality Issue for branch refunds. Accepted stock goes to Damage & Wastage, with eligible child packs converted to the parent item.
+-- Fixed missing child-pack credits in the Damage & Wastage Item Ledger. Item Summary Details now shows Warehouse refunds based on the destination configured for each reason.
+
+v4.3.3
 -- Added Backup Status under Audit Reports. Check when the latest Warehouse and Cloud full backups were uploaded to Dropbox, their file sizes and whether they are up to date.
 
 v4.3.2
