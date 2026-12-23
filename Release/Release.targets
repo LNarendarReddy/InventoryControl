@@ -1,0 +1,9 @@
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <!-- The fresh POS database is staged separately from the Release build. -->
+  <Target Name="StageRetailSources" BeforeTargets="PrepareForBuild"
+          Condition="'$(MSBuildProjectName)' == '$(RetailProduct)'">
+    <ItemGroup>
+      <Content Remove="NSRetailPOS.mdf;NSRetailPOS_log.ldf" />
+    </ItemGroup>
+  </Target>
+</Project>

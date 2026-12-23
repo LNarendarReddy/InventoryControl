@@ -4195,6 +4195,14 @@ CREATE NONCLUSTERED INDEX [IX_POS_BILL_Branch_Completed] ON [dbo].[POS_BILL]
 WHERE ([BILLSTATUS]=(1))
 WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, DROP_EXISTING = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
 GO
+CREATE NONCLUSTERED INDEX [IX_POS_BILL_Branch_ClosedDate] ON [dbo].[POS_BILL]
+(
+    [BRANCHID] ASC,
+    [BILLCLOSEDDATE] ASC
+)
+INCLUDE ([BID])
+WHERE ([BILLSTATUS]=(1))
+GO
 /****** Object:  Index [UX_POS_BILL_Counter_Bill]    Script Date: 05-12-2026 14:29:20 ******/
 CREATE UNIQUE NONCLUSTERED INDEX [UX_POS_BILL_Counter_Bill] ON [dbo].[POS_BILL]
 (
@@ -4205,8 +4213,7 @@ GO
 /****** Object:  Index [IX_POS_BILLDETAIL_Bill_SaleDate]    Script Date: 05-12-2026 14:29:20 ******/
 CREATE NONCLUSTERED INDEX [IX_POS_BILLDETAIL_Bill_SaleDate] ON [dbo].[POS_BILLDETAIL]
 (
-	[BID] ASC,
-	[CREATEDDATE] ASC
+	[BID] ASC
 )
 INCLUDE([ITEMPRICEID],[QUANTITY],[WEIGHTINKGS],[DELETEDDATE],[DAYCLOSUREID]) 
 WHERE ([DELETEDDATE] IS NULL AND [DAYCLOSUREID] IS NOT NULL)
@@ -34571,7 +34578,7 @@ BEGIN
     SELECT BRANCHID, ITEMPRICEID, 1, QTY
     FROM CountOpening
     WHERE QTY <> 0
-    OPTION (RECOMPILE);
+    OPTION (FORCE ORDER, RECOMPILE);
 
     CREATE TABLE #Txn
     (
@@ -34687,7 +34694,68 @@ BEGIN
     FROM #BRANCH
     HAVING COUNT(*) = 1;
 
-    IF @SalesBranchID IS NOT NULL
+    -- Branch as-of sales use bill completion. Register balances still use detail dates
+    -- to agree with the register movements. Warehouse and damage reports are unchanged.
+    IF @ReportType = 'B' AND @ForRegister = 0 AND @SalesBranchID IS NOT NULL
+    BEGIN
+        -- Resolve one cutoff per price here instead of joining each sales line to the cutoff table.
+        SELECT P.ITEMPRICEID, P.ISOPENITEM, C.COUNTINGDATE
+        INTO #SalePriceCutoff
+        FROM #ReportItemPrice AS P
+        LEFT JOIN #CountCutoff AS C ON C.ITEMID = P.ITEMID AND C.BRANCHID = @SalesBranchID;
+
+        CREATE UNIQUE CLUSTERED INDEX IX_SalePriceCutoff ON #SalePriceCutoff (ITEMPRICEID);
+
+        ;WITH SaleTotal AS
+        (
+            SELECT B.BRANCHID, D.ITEMPRICEID,
+                   SUM(CASE WHEN P.ISOPENITEM = 1 THEN ISNULL(D.WEIGHTINKGS, 0)
+                            ELSE ISNULL(D.QUANTITY, 0) END) AS QTY
+            FROM dbo.POS_BILL AS B
+            INNER JOIN dbo.POS_BILLDETAIL AS D WITH (FORCESEEK (IX_POS_BILLDETAIL_Bill_SaleDate (BID))) ON D.BID = B.BID
+            INNER JOIN #SalePriceCutoff AS P ON P.ITEMPRICEID = D.ITEMPRICEID
+            WHERE B.BRANCHID = @SalesBranchID
+              AND B.BILLSTATUS = 1
+              AND B.BILLCLOSEDDATE >= @SalesMinCountingDate
+              AND B.BILLCLOSEDDATE < @AsOnDateExclusive
+              AND D.DELETEDDATE IS NULL
+              AND D.DAYCLOSUREID IS NOT NULL
+              AND (P.COUNTINGDATE IS NULL OR B.BILLCLOSEDDATE > P.COUNTINGDATE)
+            GROUP BY B.BRANCHID, D.ITEMPRICEID
+        )
+        INSERT INTO #MovementAmounts (BRANCHID, ITEMPRICEID, MOVEMENTTYPE, QTY)
+        SELECT BRANCHID, ITEMPRICEID, 8, QTY
+        FROM SaleTotal
+        WHERE QTY <> 0
+        OPTION (FORCE ORDER, RECOMPILE);
+    END
+    ELSE IF @ReportType = 'B' AND @ForRegister = 0
+    BEGIN
+        ;WITH SaleTotal AS
+        (
+            SELECT B.BRANCHID, D.ITEMPRICEID,
+                   SUM(CASE WHEN P.ISOPENITEM = 1 THEN ISNULL(D.WEIGHTINKGS, 0)
+                            ELSE ISNULL(D.QUANTITY, 0) END) AS QTY
+            FROM #BRANCH AS BR
+            INNER JOIN dbo.POS_BILL AS B ON B.BRANCHID = BR.BRANCHID
+            INNER JOIN dbo.POS_BILLDETAIL AS D ON D.BID = B.BID
+            INNER JOIN #ReportItemPrice AS P ON P.ITEMPRICEID = D.ITEMPRICEID
+            LEFT JOIN #CountCutoff AS C ON C.BRANCHID = B.BRANCHID AND C.ITEMID = P.ITEMID
+            WHERE B.BILLSTATUS = 1
+              AND B.BILLCLOSEDDATE >= @SalesMinCountingDate
+              AND B.BILLCLOSEDDATE < @AsOnDateExclusive
+              AND D.DELETEDDATE IS NULL
+              AND D.DAYCLOSUREID IS NOT NULL
+              AND (C.COUNTINGDATE IS NULL OR B.BILLCLOSEDDATE > C.COUNTINGDATE)
+            GROUP BY B.BRANCHID, D.ITEMPRICEID
+        )
+        INSERT INTO #MovementAmounts (BRANCHID, ITEMPRICEID, MOVEMENTTYPE, QTY)
+        SELECT BRANCHID, ITEMPRICEID, 8, QTY
+        FROM SaleTotal
+        WHERE QTY <> 0
+        OPTION (FORCE ORDER, RECOMPILE);
+    END
+    ELSE IF @SalesBranchID IS NOT NULL
     BEGIN
         ;WITH SaleTotal AS
         (
@@ -34695,7 +34763,7 @@ BEGIN
                    SUM(CASE WHEN P.ISOPENITEM = 1 THEN ISNULL(D.WEIGHTINKGS, 0)
                             ELSE ISNULL(D.QUANTITY, 0) END) AS QTY
             FROM dbo.POS_BILL AS B WITH (FORCESEEK (IX_POS_BILL_Branch_Completed (BRANCHID)))
-            INNER JOIN dbo.POS_BILLDETAIL AS D WITH (FORCESEEK (IX_POS_BILLDETAIL_Bill_SaleDate (BID, CREATEDDATE))) ON D.BID = B.BID
+            INNER JOIN dbo.POS_BILLDETAIL AS D ON D.BID = B.BID
             INNER JOIN #ReportItemPrice AS P ON P.ITEMPRICEID = D.ITEMPRICEID
             LEFT JOIN #CountCutoff AS C ON C.BRANCHID = B.BRANCHID AND C.ITEMID = P.ITEMID
             WHERE B.BILLSTATUS = 1
@@ -43880,7 +43948,7 @@ BEGIN
         SELECT PB.BRANCHID, PBD.ITEMPRICEID, PBD.QUANTITY, PBD.WEIGHTINKGS,
                PBD.BILLEDAMOUNT, PBD.GSTVALUE, PBD.CREATEDDATE
         FROM dbo.POS_BILL AS PB WITH (FORCESEEK (IX_POS_BILL_Branch_Completed (BRANCHID)))
-        INNER JOIN dbo.POS_BILLDETAIL AS PBD WITH (FORCESEEK (IX_POS_BILLDETAIL_Bill_SaleDate (BID, CREATEDDATE)))
+        INNER JOIN dbo.POS_BILLDETAIL AS PBD
             ON PBD.BID = PB.BID
         WHERE PB.BRANCHID = @SalesBranchID
           AND PB.BILLSTATUS = 1
