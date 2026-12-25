@@ -28,6 +28,7 @@
         /// </summary>
         private void InitializeComponent()
         {
+            this.closureMode = new NSRetail.ReportForms.Stock.TransactionReports.ucClosureMode();
             this.layoutControl1 = new DevExpress.XtraLayout.LayoutControl();
             this.dtpFromDate = new DevExpress.XtraEditors.DateEdit();
             this.dtpToDate = new DevExpress.XtraEditors.DateEdit();
@@ -65,6 +66,13 @@
             ((System.ComponentModel.ISupportInitialize)(this.layoutControlItem4)).BeginInit();
             ((System.ComponentModel.ISupportInitialize)(this.cmbCategory.Properties)).BeginInit();
             this.SuspendLayout();
+            //
+            // closureMode
+            //
+            this.closureMode.Dock = System.Windows.Forms.DockStyle.Top;
+            this.closureMode.Name = "closureMode";
+            this.closureMode.Size = new System.Drawing.Size(1215, 36);
+            this.closureMode.TabIndex = 0;
             // 
             // layoutControl1
             // 
@@ -75,7 +83,7 @@
             this.layoutControl1.Controls.Add(this.cmbItemCode);
             this.layoutControl1.Controls.Add(this.cmbCategory);
             this.layoutControl1.Dock = System.Windows.Forms.DockStyle.Fill;
-            this.layoutControl1.Location = new System.Drawing.Point(0, 0);
+            this.layoutControl1.Location = new System.Drawing.Point(0, 36);
             this.layoutControl1.Name = "layoutControl1";
             this.layoutControl1.Root = this.Root;
             this.layoutControl1.Size = new System.Drawing.Size(1215, 44);
@@ -286,8 +294,9 @@
             this.AutoScaleDimensions = new System.Drawing.SizeF(7F, 15F);
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
             this.Controls.Add(this.layoutControl1);
+            this.Controls.Add(this.closureMode);
             this.Name = "ucSales";
-            this.Size = new System.Drawing.Size(1215, 44);
+            this.Size = new System.Drawing.Size(1215, 80);
             this.Load += new System.EventHandler(this.ucSales_Load);
             ((System.ComponentModel.ISupportInitialize)(this.layoutControl1)).EndInit();
             this.layoutControl1.ResumeLayout(false);
@@ -313,6 +322,7 @@
 
         #endregion
 
+        private NSRetail.ReportForms.Stock.TransactionReports.ucClosureMode closureMode;
         private DevExpress.XtraLayout.LayoutControl layoutControl1;
         private DevExpress.XtraEditors.DateEdit dtpFromDate;
         private DevExpress.XtraEditors.DateEdit dtpToDate;

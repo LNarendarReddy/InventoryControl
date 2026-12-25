@@ -232,7 +232,11 @@ namespace NSRetail.ReportForms
             dpTop.ResumeLayout();
             btnSearch.Enabled = true;
             btnReport.Enabled = true;            
-            dpTop.Text = $"{dpTop.Text} for {selectedReportHolder.ReportName}";
+            var parent = tlReport.FocusedNode?.ParentNode;
+            var reportTitle = parent?.ParentNode != null && tlReport.GetDataRecordByNode(parent) is ReportHolder group
+                ? $"{group.ReportName} - {selectedReportHolder.ReportName}"
+                : selectedReportHolder.ReportName;
+            dpTop.Text = $"{dpTop.Text} for {reportTitle}";
             lcIncludeColumns.Visibility = selectedReportHolder.SearchCriteriaControl.ShowIncludeSetting ? LayoutVisibility.Always : LayoutVisibility.Never;
             dpLeft.Visibility = DevExpress.XtraBars.Docking.DockVisibility.AutoHide;
             dpLeft.HideSliding();

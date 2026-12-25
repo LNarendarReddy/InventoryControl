@@ -1,7 +1,8 @@
-﻿using DataAccess;
+﻿using DevExpress.XtraEditors;
 using System;
 using System.Collections.Generic;
 using System.Data;
+using System.Linq;
 
 namespace NSRetail.ReportForms.Stock.TransactionReports
 {
@@ -19,12 +20,45 @@ namespace NSRetail.ReportForms.Stock.TransactionReports
         {
             ReportType = _ReportType;
             InitializeComponent();
-            if (ReportType == "I")
+            if (ReportType != "C")
             {
-                ConfigureStoreStockInward();
+                closureMode.Visible = false;
+                Height -= closureMode.Height;
+            }
+            else
+            {
+                closureMode.Bind("Refunds", dtpFromDate, dtpToDate, cmbPeriodicity,
+                    () => { if (ResultGrid != null) ResultGrid.DataSource = null; });
+                MandatoryFields = new List<BaseEdit> { cmbBranch, cmbCategory, cmbPeriodicity, dtpFromDate, dtpToDate };
+                NonSummableColumns = new[] { "MRP", "COSTPRICEWOT", "COSTPRICEWT", "COSTPRICETAX",
+                    "SALEPRICEWOT", "SALEPRICEWT", "SALEPRICETAX" };
+            }
+            if (ReportType != "D")
+            {
+                dispatchPanel.Visible = false;
+                Height -= dispatchPanel.Height;
+            }
+            if (ReportType == "D" || ReportType == "I")
+            {
+                layoutControlItem2.Text = "To Branch";
+                MandatoryFields = new List<BaseEdit>
+                    { cmbFromBranch, cmbBranch, dtpFromDate, dtpToDate, cmbPeriodicity, cmbCategory };
+                NonSummableColumns = new List<string>
+                {
+                    "MRP", "COSTPRICEWOT", "COSTPRICEWT", "COSTPRICETAX", "AVGCOSTPRICEWOT", "AVGCOSTPRICEWT",
+                    "Avg. CP WOT", "Avg. CP WT", "Avg. CP Tax", "SALEPRICEWOT", "SALEPRICEWT", "SALEPRICETAX",
+                    "DISCOUNTPERCENTAGE", "SCHEMEPERCENTAGE", "TRAYNUMBER"
+                };
+                if (ReportType == "I") ConfigureStoreStockInward();
+                else
+                {
+                    ConfigureDispatches();
+                    UpdateDispatchHint();
+                }
                 return;
             }
 
+            layoutOrigin.Visibility = DevExpress.XtraLayout.Utils.LayoutVisibility.Never;
             Dictionary<string, string> specificColumnHeaders = new Dictionary<string, string>()
             {
                 { "COSTPRICEWOT", "Cost Price WOT" },
@@ -67,7 +101,20 @@ namespace NSRetail.ReportForms.Stock.TransactionReports
 
             if (ReportType == "B")
             {
-                IncludeSettingsCollection.Add(new IncludeSettings("Reason", "IncludeReason", new List<string> { "Reason", "DestinationBranch" }));
+                MandatoryFields = new List<BaseEdit> { cmbBranch, cmbCategory, cmbPeriodicity, dtpFromDate, dtpToDate };
+                NonSummableColumns = new[] { "MRP", "COSTPRICEWOT", "COSTPRICEWT", "COSTPRICETAX", "TRAYNUMBER" };
+                specificColumnHeaders["BRANCHNAME"] = "Source Branch";
+                specificColumnHeaders["DestinationBranch"] = "Destination";
+                specificColumnHeaders["STOCKUNIT"] = "Stock Unit";
+                specificColumnHeaders["QUANTITY"] = "Refund Quantity";
+                specificColumnHeaders["PERIODOCITY"] = "Submission Period";
+                specificColumnHeaders["COSTPRICEWOT"] = "Average Cost WOT";
+                specificColumnHeaders["COSTPRICEWT"] = "Average Cost WT";
+                var details = IncludeSettingsCollection.First(x => x.ParameterName == "IncludeItem").RelatedColumns;
+                details.Remove("QUANTITY");
+                details.Add("VENDORSKUCODE");
+                IncludeSettingsCollection.Add(new IncludeSettings("Reason", "IncludeReason", new List<string> { "Reason" }));
+                IncludeSettingsCollection.Add(new IncludeSettings("Destination", "IncludeDestination", new List<string> { "DestinationBranch" }));
                 IncludeSettingsCollection.Add(new IncludeSettings("Refund Number", "IncludeRefundNumber", new List<string> { "BREFUNDNUMBER" }));
                 IncludeSettingsCollection.Add(new IncludeSettings("Description", "IncludeDescription", new List<string> { "Description" }, false));
             }
@@ -79,23 +126,47 @@ namespace NSRetail.ReportForms.Stock.TransactionReports
 
             if (ReportType == "C")
             {
+                specificColumnHeaders["QUANTITY"] = "Refund Quantity";
+                specificColumnHeaders["TOTALSPWOT"] = "Refund Value WOT";
+                specificColumnHeaders["TOTALSPWT"] = "Refund Value WT";
+                specificColumnHeaders["TOTALSPTAX"] = "Refund Tax";
+                specificColumnHeaders["COSTPRICEWOT"] = "Average Cost WOT";
+                specificColumnHeaders["COSTPRICEWT"] = "Average Cost WT";
                 IncludeSettingsCollection.Add(new IncludeSettings("Customer & Bill details", "IncludeCustomerDetails"
                     , new List<string> { "CUSTOMERNAME", "CUSTOMERNUMBER", "BILLNUMBER" }));
             }
 
-            if (ReportType == "D")
-            {
-                IncludeSettingsCollection.Add(new IncludeSettings("Dispatch #", "IncludeDispatchNumber", new List<string> { "DISPATCHNUMBER" }));
-            }
+            SetFocusControls(cmbPeriodicity, cmbItemCode, specificColumnHeaders);
+        }
 
-            SetFocusControls(cmbPeriodicity,  cmbItemCode, specificColumnHeaders);
-
-            switch(_ReportType)
+        private void ConfigureDispatches()
+        {
+            var headers = new Dictionary<string, string>
             {
-                case "D":
-                case "B":
-                    break;
-            }
+                { "PERIODOCITY", "Period" }, { "BRANCHNAME", "To Branch" }, { "FROMBRANCH", "From Branch" },
+                { "DISPATCHNUMBER", "Dispatch #" }, { "TRAYNUMBER", "Tray #" }, { "STOCKUNIT", "Stock Unit" },
+                { "BRANDNAME", "Brand" }, { "MANUFACTURERNAME", "Manufacturer" },
+                { "SALEPRICEWOT", "Sale Price WOT" }, { "SALEPRICEWT", "Sale Price WT" }, { "SALEPRICETAX", "Sale Price Tax" },
+                { "TOTALSPWOT", "Total SP WOT" }, { "TOTALSPWT", "Total SP WT" }, { "TOTALSPTAX", "Total SP Tax" }
+            };
+            IncludeSettingsCollection = new List<IncludeSettings>
+            {
+                new IncludeSettings("Date", "IncludeDate", new List<string> { "PERIODOCITY" }, true),
+                new IncludeSettings("From Branch", "IncludeFromBranch", new List<string> { "FROMBRANCH" }, true),
+                new IncludeSettings("To Branch", "IncludeBranch", new List<string> { "BRANCHNAME" }, true),
+                new IncludeSettings("Item details", "IncludeItem", new List<string>
+                    { "SKUCODE", "ITEMNAME", "ITEMCODE", "MRP", "GSTCODE", "Avg. CP WOT", "Avg. CP WT", "Avg. CP Tax",
+                      "SALEPRICEWOT", "SALEPRICEWT", "SALEPRICETAX" }),
+                new IncludeSettings("Category", "IncludeCategory", new List<string> { "CATEGORYNAME" }),
+                new IncludeSettings("Subcategory", "IncludeSubCategory", new List<string> { "SUBCATEGORYNAME" }),
+                new IncludeSettings("Brand", "IncludeBrand", new List<string> { "BRANDNAME" }),
+                new IncludeSettings("Manufacturer", "IncludeManufacturer", new List<string> { "MANUFACTURERNAME" }),
+                new IncludeSettings("Tray Number", "IncludeTrayNumber", new List<string> { "TRAYNUMBER" }),
+                new IncludeSettings("Dispatch #", "IncludeDispatchNumber", new List<string> { "DISPATCHNUMBER" }),
+                new IncludeSettings("Sale prices", "IncludeSalePrice", new List<string>
+                    { "SALEPRICEWOT", "SALEPRICEWT", "SALEPRICETAX", "TOTALSPWOT", "TOTALSPWT", "TOTALSPTAX" })
+            };
+            SetFocusControls(cmbPeriodicity, cmbItemCode, headers);
         }
 
         private void ConfigureStoreStockInward()
@@ -103,7 +174,14 @@ namespace NSRetail.ReportForms.Stock.TransactionReports
             var headers = new Dictionary<string, string>
             {
                 { "PERIODOCITY", "Period" },
-                { "RECEIVINGBRANCH", "Receiving Branch" },
+                { "RECEIVINGBRANCH", "To Branch" },
+                { "STOCKUNIT", "Stock Unit" },
+                { "PURCHASEVALUEWOT", "Actual Purchase Value WOT" },
+                { "PURCHASEVALUEWT", "Actual Purchase Value WT" },
+                { "AVGCOSTPRICEWOT", "Average Cost Price WOT" },
+                { "AVGCOSTPRICEWT", "Average Cost Price WT" },
+                { "STOCKVALUEWOT", "Stock Value at Avg Cost WOT" },
+                { "STOCKVALUEWT", "Stock Value at Avg Cost WT" },
                 { "MOVEMENTTYPE", "Movement Type" },
                 { "SOURCE", "Source" },
                 { "DOCUMENTNUMBER", "Document Number" },
@@ -124,7 +202,7 @@ namespace NSRetail.ReportForms.Stock.TransactionReports
             {
                 new IncludeSettings("Date", "IncludeDate", new List<string> { "PERIODOCITY" }, true),
                 new IncludeSettings("Item details", "IncludeItem", new List<string>
-                    { "SKUCODE", "ITEMNAME", "ITEMCODE", "MRP", "COSTPRICEWOT", "COSTPRICEWT", "COSTPRICETAX", "QUANTITY" }),
+                    { "SKUCODE", "ITEMNAME", "ITEMCODE", "MRP", "COSTPRICEWOT", "COSTPRICEWT", "COSTPRICETAX", "AVGCOSTPRICEWOT", "AVGCOSTPRICEWT" }),
                 new IncludeSettings("Source", "IncludeSource", new List<string> { "SOURCE" }),
                 new IncludeSettings("Document Number", "IncludeDocumentNumber", new List<string> { "DOCUMENTNUMBER" }),
                 new IncludeSettings("Category", "IncludeCategory", new List<string> { "CATEGORYNAME" }),
@@ -137,21 +215,92 @@ namespace NSRetail.ReportForms.Stock.TransactionReports
                 new IncludeSettings("Tray Number", "IncludeTrayNumber", new List<string> { "TRAYNUMBER" })
             };
 
-            MandatoryFields = new List<DevExpress.XtraEditors.BaseEdit>
-                { cmbBranch, dtpFromDate, dtpToDate, cmbPeriodicity, cmbCategory };
+            // These legacy totals mix invoice values and dispatch costs.
+            HiddenColumns = new[] { "TOTALCOSTWOT", "TOTALCOSTWT", "TOTALTAX" };
             SetFocusControls(cmbPeriodicity, cmbItemCode, headers);
         }
 
         public override void ControlBoundCompleted()
         {
-            if (ReportType != "I") return;
-
-            var stores = new DataView(Utility.GetBranchList())
+            if (ReportType == "B")
             {
-                RowFilter = "ISWAREHOUSE = false AND BRANCHID NOT IN (45, " + string.Join(", ", excludedBranches) + ")"
-            };
-            cmbBranch.Properties.DataSource = stores.ToTable();
-            cmbBranch.CheckAll();
+                BindDestinations(Utility.GetBranchList());
+                BindCategories();
+                return;
+            }
+            if (ReportType != "I" && ReportType != "D") return;
+
+            var active = Utility.GetBranchList();
+            var origins = new DataView(active);
+            if (ReportType == "D") origins.RowFilter = "BRANCHID IN (45, 100)";
+            var sources = origins.ToTable(false, "BRANCHID", "BRANCHNAME");
+            if (ReportType == "I")
+            {
+                // -1 is the direct purchase source in USP_RPT_STORE_STOCK_INWARD.
+                sources.Rows.Add(-1, "Direct supplier purchases");
+                layoutOrigin.Text = "From";
+            }
+            cmbFromBranch.Properties.DataSource = sources;
+            cmbFromBranch.CheckAll();
+
+            BindDestinations(active);
+            BindCategories();
+        }
+
+        private void BindCategories()
+        {
+
+            cmbCategory.Properties.DataSource = Utility.CategoryID == 13
+                ? Utility.GetCategoryListExceptAll()
+                : Utility.GetCategoryListFilteredByUser();
+            cmbCategory.CheckAll();
+        }
+
+        private bool IsDispatchIn => Equals(dispatchType.EditValue, "IN");
+
+        private void UpdateDispatchHint()
+        {
+            dispatchHint.Text = IsDispatchIn
+                ? "Accepted by the destination store on the acceptance date. Compare with Dispatch IN at To Branch."
+                : "Sent by the source on the submission date, including stock in transit. Compare with Dispatch OUT at From Branch.";
+            SpecificColumnHeaders["PERIODOCITY"] = IsDispatchIn ? "Acceptance Period" : "Submission Period";
+        }
+
+        private void BindDestinations(DataTable active, string[] selection = null)
+        {
+            var destinations = new DataView(active);
+            if (ReportType == "B" || ReportType == "I" || IsDispatchIn)
+                destinations.RowFilter = "ISNULL(ISWAREHOUSE, false) = false AND BRANCHID NOT IN (45, " + string.Join(", ", excludedBranches) + ")";
+
+            cmbBranch.Properties.DataSource = destinations.ToTable();
+            if (selection == null)
+                cmbBranch.CheckAll();
+            else
+                cmbBranch.EditValue = string.Join(",", destinations.Cast<DataRowView>()
+                    .Select(row => row["BRANCHID"].ToString()).Where(selection.Contains));
+        }
+
+        private void DispatchTypeChanged(object sender, EventArgs e)
+        {
+            if (ReportType != "D" || !(cmbBranch.Properties.DataSource is DataTable previous)) return;
+
+            UpdateDispatchHint();
+            // Keep a narrowed selection across modes. All selected follows the new destination list.
+            var selected = (cmbBranch.EditValue?.ToString() ?? string.Empty)
+                .Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries).Select(id => id.Trim()).ToArray();
+            BindDestinations(Utility.GetBranchList(), selected.Length == previous.Rows.Count ? null : selected);
+            if (ResultGrid != null) ResultGrid.DataSource = null;
+        }
+
+        public override bool ValidateMandatoryFields()
+        {
+            if (!base.ValidateMandatoryFields()) return false;
+            if (ReportType == "C") return closureMode.ValidateDates();
+            if (dtpFromDate.DateTime.Date <= dtpToDate.DateTime.Date)
+                return true;
+            XtraMessageBox.Show("From Date must be on or before To Date.", "Transaction Reports");
+            dtpFromDate.Focus();
+            return false;
         }
 
         private void ucDispatches_Load(object sender, EventArgs e)
@@ -171,9 +320,18 @@ namespace NSRetail.ReportForms.Stock.TransactionReports
                 , { "FromDate", dtpFromDate.EditValue }
                 , { "ToDate", dtpToDate.EditValue }
                 , { "Periodicity", cmbPeriodicity.EditValue }
-                , { "ITEMID", ReportType == "I" && itemId == null ? 0 : itemId }
+                , { "ITEMID", rowhandle < 0 || itemId == null ? 0 : itemId }
                 , { "CategoryID", cmbCategory.EditValue }
             };
+
+            if (ReportType == "I" || ReportType == "D")
+                parameters.Add("FromBranchID", cmbFromBranch.EditValue);
+
+            if (ReportType == "D")
+                parameters.Add("DispatchType", dispatchType.EditValue);
+
+            if (ReportType == "C")
+                parameters.Add("Running", closureMode.Running);
 
             return GetReportData(procedures[ReportType], parameters);
         }

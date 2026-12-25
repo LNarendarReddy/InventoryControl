@@ -20,6 +20,8 @@ namespace NSRetail.ReportForms.Stock.StockReports
             gcBRefunds.DataSource = ds.Tables[1];
             gcSales.DataSource = ds.Tables[2];
             gcCRefunds.DataSource = ds.Tables[3];
+            gcSupplierReturns.DataSource = ds.Tables[4];
+            gcAdjustments.DataSource = ds.Tables[5];
             gvSales.Columns["BILLNUMBER"].Visible = (bool)includeBillNumber;
             gvCRefunds.Columns["BILLNUMBER"].Visible = (bool)includeBillNumber;
         }

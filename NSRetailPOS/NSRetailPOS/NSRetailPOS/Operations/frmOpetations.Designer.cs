@@ -126,7 +126,8 @@
             this.btnSupplierReturns.Id = 8;
             this.btnSupplierReturns.ImageOptions.SvgImage = ((DevExpress.Utils.Svg.SvgImage)(resources.GetObject("btnSupplierReturns.ImageOptions.SvgImage")));
             this.btnSupplierReturns.Name = "btnSupplierReturns";
-            this.btnSupplierReturns.ItemClick += new DevExpress.XtraBars.ItemClickEventHandler(this.btnSupplierReturns_ItemClick);
+            this.btnSupplierReturns.Enabled = false;
+            this.btnSupplierReturns.Visibility = DevExpress.XtraBars.BarItemVisibility.Never;
             // 
             // bbiBranchExpenses
             // 

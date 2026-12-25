@@ -881,6 +881,12 @@
     <Compile Include="ReportForms\Wareshouse\SaleReports\ucSalePeriodicity.Designer.cs">
       <DependentUpon>ucSalePeriodicity.cs</DependentUpon>
     </Compile>
+    <Compile Include="ReportForms\Stock\TransactionReports\ucClosureMode.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="ReportForms\Stock\TransactionReports\ucClosureMode.Designer.cs">
+      <DependentUpon>ucClosureMode.cs</DependentUpon>
+    </Compile>
     <Compile Include="ReportForms\Stock\TransactionReports\ucSales.cs">
       <SubType>UserControl</SubType>
     </Compile>
@@ -1320,12 +1326,6 @@
     </Compile>
     <Compile Include="ReportForms\Wareshouse\SaleReports\ucItemWiseSales.Designer.cs">
       <DependentUpon>ucItemWiseSales.cs</DependentUpon>
-    </Compile>
-    <Compile Include="ReportForms\Wareshouse\SaleReports\ucRunningSales.cs">
-      <SubType>UserControl</SubType>
-    </Compile>
-    <Compile Include="ReportForms\Wareshouse\SaleReports\ucRunningSales.Designer.cs">
-      <DependentUpon>ucRunningSales.cs</DependentUpon>
     </Compile>
     <Compile Include="ReportForms\SearchCriteriaBase.cs">
       <SubType>UserControl</SubType>
@@ -2171,9 +2171,6 @@
     </EmbeddedResource>
     <EmbeddedResource Include="ReportForms\Wareshouse\SaleReports\ucItemWiseSales.resx">
       <DependentUpon>ucItemWiseSales.cs</DependentUpon>
-    </EmbeddedResource>
-    <EmbeddedResource Include="ReportForms\Wareshouse\SaleReports\ucRunningSales.resx">
-      <DependentUpon>ucRunningSales.cs</DependentUpon>
     </EmbeddedResource>
     <EmbeddedResource Include="ReportForms\Wareshouse\Profitability\ucProfitabilityItemWise.resx">
       <DependentUpon>ucProfitabilityItemWise.cs</DependentUpon>

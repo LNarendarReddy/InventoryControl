@@ -444,6 +444,33 @@ namespace NSRetail
 
             ShowReportForm(reportList, "Branch");
         }
+        private static void AddStockReportGroups(ReportHolder stockReports)
+        {
+            if (!AccessUtility.HasAccess(stockReports.AccessIdentifier)) return;
+
+            void AddLocation(ReportHolder group, string key, string name, Func<SearchCriteriaBase> createCriteria)
+            {
+                if (!AccessUtility.HasAccess(group.AccessIdentifier) || !AccessUtility.HasAccess(key)) return;
+                group.SubCategory.Add(new ReportHolder(key) { ReportName = name, SearchCriteriaControl = createCriteria() });
+            }
+
+            var asOf = new ReportHolder("2EFD2F5F-045A-4371-9C39-D42724EDB24B") { ReportName = "Stock As On Date" };
+            AddLocation(asOf, "F6ADE590-D672-4522-B54C-552C349C77F8", "Warehouse",
+                () => new ucStockAsOnDate("USP_RPT_STOCK_ASOFDATE_WH_V2", "Warehouse"));
+            AddLocation(asOf, "9F9B27A1-A3F8-4EB8-98E7-EE55B40D0A9C", "Branch",
+                () => new ucStockAsOnDate("USP_RPT_STOCK_ASOFDATE_BRANCH_V2", "Branch"));
+            AddLocation(asOf, "6A2F6A69-E2CE-4B4B-AC21-932C21071635", "Damage & Wastage",
+                () => new ucStockAsOnDate("USP_RPT_STOCK_ASOFDATE_DW_V2", "DamageAndWastage"));
+            if (asOf.SubCategory.Count > 0) stockReports.SubCategory.Add(asOf);
+
+            var register = new ReportHolder("335E6368-F951-45BA-84E5-383173CE3CA2") { ReportName = "Stock Register" };
+            AddLocation(register, "E312FC38-3E88-4D6D-A8F9-2C5F92AA8BCA", "Warehouse", () => new ucStockRegister('W'));
+            AddLocation(register, "C318D840-86D4-4E3A-AC7E-B5F046E3C1B9", "Branch", () => new ucStockRegister('B'));
+            AddLocation(register, "56BB5AE0-038A-4668-8172-9E61DC20522E", "Damage & Wastage", () => new ucStockRegister('D'));
+            if (register.SubCategory.Count > 0) stockReports.SubCategory.Add(register);
+        }
+
+
         private void bbiStockReports_ItemClick(object sender, ItemClickEventArgs e)
         {
             List<ReportHolder> stockReportList = new List<ReportHolder>();
@@ -452,26 +479,7 @@ namespace NSRetail
             StockReports.SubCategory.Add(new ReportHolder("A363141E-CB16-473F-A419-EB9A1F6568E2") { ReportName = "Stock summary by Price", SearchCriteriaControl = new ucStockSummaryByPrice() });
             StockReports.SubCategory.Add(new ReportHolder("3E3249DF-4A87-45C5-8FAD-8BC507A7F47F") { ReportName = "Current stock (with open sale)", SearchCriteriaControl = new ucCurrentStock() });
             StockReports.SubCategory.Add(new ReportHolder("16C9400E-5954-4DAE-861C-1F0E79074041") { ReportName = "Non-Moving stock", SearchCriteriaControl = new ucNonMovingStock() });
-            const string warehouseStockAsOnDateAccess = "F6ADE590-D672-4522-B54C-552C349C77F8";
-            StockReports.SubCategory.Add(new ReportHolder(warehouseStockAsOnDateAccess)
-            {
-                ReportName = "Stock As on Date (WH)",
-                SearchCriteriaControl = new ucStockAsOnDate("USP_RPT_STOCK_ASOFDATE_WH_V2", "Warehouse")
-            });
-            StockReports.SubCategory.Add(new ReportHolder("9F9B27A1-A3F8-4EB8-98E7-EE55B40D0A9C")
-            {
-                ReportName = "Stock As on Date (Branch)",
-                SearchCriteriaControl = new ucStockAsOnDate("USP_RPT_STOCK_ASOFDATE_BRANCH_V2", "Branch")
-            });
-            StockReports.SubCategory.Add(new ReportHolder("C318D840-86D4-4E3A-AC7E-B5F046E3C1B9") { ReportName = "Stock Register (Branch)", SearchCriteriaControl = new ucStockRegister() });
-            StockReports.SubCategory.Add(new ReportHolder(warehouseStockAsOnDateAccess) { ReportName = "Stock Register (WH)", SearchCriteriaControl = new ucStockRegister('W') });
-            const string damageAndWastageStockAsOnDateAccess = "6A2F6A69-E2CE-4B4B-AC21-932C21071635";
-            StockReports.SubCategory.Add(new ReportHolder(damageAndWastageStockAsOnDateAccess)
-            {
-                ReportName = "Stock As on Date (D/W)",
-                SearchCriteriaControl = new ucStockAsOnDate("USP_RPT_STOCK_ASOFDATE_DW_V2", "DamageAndWastage")
-            });
-            StockReports.SubCategory.Add(new ReportHolder(damageAndWastageStockAsOnDateAccess) { ReportName = "Stock Register (D/W)", SearchCriteriaControl = new ucStockRegister('D') });
+            AddStockReportGroups(StockReports);
             StockReports.SubCategory.Add(new ReportHolder("D8D70589-B1D1-40DB-AF85-351C4A576774") { ReportName = "Zero Stock", SearchCriteriaControl = new ucZeroStock() });
             StockReports.SubCategory.Add(new ReportHolder("17EBA4EE-96C4-4C8E-84F9-11D1EE9ADB73") { ReportName = "Left over prices", SearchCriteriaControl = new ucLeftOverPrices() });
             stockReportList.Add(StockReports);

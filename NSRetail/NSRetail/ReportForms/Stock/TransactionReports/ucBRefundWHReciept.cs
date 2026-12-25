@@ -1,4 +1,6 @@
-﻿using System;
+﻿using DevExpress.XtraEditors;
+using System.Data;
+using System;
 using System.Collections.Generic;
 
 namespace NSRetail.ReportForms.Stock.TransactionReports
@@ -10,18 +12,22 @@ namespace NSRetail.ReportForms.Stock.TransactionReports
             InitializeComponent();
             Dictionary<string, string> specificColumnHeaders = new Dictionary<string, string>()
             {
-                { "COSTPRICEWOT", "Cost Price WOT" },
-                { "COSTPRICEWT", "Cost Price WT" },
-                { "COSTPRICETAX", "cost Price Tax" },
-                { "SALEPRICEWOT", "Sale Price WOT" },
-                { "SALEPRICEWT", "Sale Price WT" },
-                { "SALEPRICETAX", "Sale Price TAX" },
+                { "PERIODOCITY", "Acceptance Period" },
+                { "ReceivingBranch", "Destination" },
+                { "SourceBranch", "Source Branch" },
+                { "STOCKUNIT", "Stock Unit" },
+                { "QUANTITY", "Received Quantity" },
+                { "ORIGINALSKU", "Original SKU" },
+                { "ORIGINALITEM", "Original Item" },
+                { "ORIGINALITEMCODE", "Original Item Code" },
+                { "ORIGINALQUANTITY", "Original Quantity" },
+                { "ORIGINALUNIT", "Original Unit" },
+                { "COSTPRICEWOT", "Average Cost WOT" },
+                { "COSTPRICEWT", "Average Cost WT" },
+                { "COSTPRICETAX", "Cost Price Tax" },
                 { "TOTALCPEWOT", "Total CP WOT" },
                 { "TOTALCPWT", "Total CP WT" },
-                { "TOTALCPTAX", "Total CP TAX" },
-                { "TOTALSPWOT", "Total SP WOT" },
-                { "TOTALSPWT", "Total SP WT" },
-                { "TOTALSPTAX", "Total SP TAX" },
+                { "TOTALCPTAX", "Total CP Tax" },
                 { "BREFUNDNUMBER", "Branch Refund #" },
                 { "REFUNDSTATUS", "Refund Status" },
                 { "APPROVEDBY", "Approved by" },
@@ -40,11 +46,13 @@ namespace NSRetail.ReportForms.Stock.TransactionReports
 
                 , new IncludeSettings("Item details", "IncludeItem", new List<string>{
                     "SKUCODE", "VENDORSKUCODE", "ITEMNAME", "ITEMCODE", "HSNCODE", "MRP", "GSTCODE",
-                    "QUANTITY", "COSTPRICEWOT", "COSTPRICETAX", "COSTPRICEWT",
-                    "TOTALCPWOT", "TOTALCPTAX", "TOTALCPWT",
-                    "APPROVEDBY", "APPROVEDDATE", "TRAYNUMBER" })
+                    "COSTPRICEWOT", "COSTPRICETAX", "COSTPRICEWT",
+                    "APPROVEDBY", "APPROVEDDATE" })
+                , new IncludeSettings("Original refund item", "IncludeOriginalItem", new List<string>{
+                    "ORIGINALSKU", "ORIGINALITEM", "ORIGINALITEMCODE", "ORIGINALQUANTITY", "ORIGINALUNIT" })
+                , new IncludeSettings("Tray Number", "IncludeTrayNumber", new List<string>{ "TRAYNUMBER" })
 
-                , new IncludeSettings("Branch", "IncludeBranch", new List<string>{ "ReceivingBranch", "SourceBranch" }, true)
+                , new IncludeSettings("Source Branch", "IncludeBranch", new List<string>{ "SourceBranch" }, true)
 
                 , new IncludeSettings("Category", "IncludeCategory", new List<string>{ "CATEGORYNAME" })
 
@@ -54,11 +62,13 @@ namespace NSRetail.ReportForms.Stock.TransactionReports
 
                 , new IncludeSettings("Manufacturer", "IncludeManufacturer", new List<string>{ "MANUFACTURERNAME" })
 
-                , new IncludeSettings("Reason", "IncludeReason", new List<string> { "Reason" })
+                , new IncludeSettings("Reason", "IncludeReason", new List<string> { "Reason" }, true)
 
                 , new IncludeSettings("Refund Number", "IncludeRefundNumber", new List<string> { "BREFUNDNUMBER" })
             };
 
+            MandatoryFields = new List<BaseEdit> { cmbBranch, cmbDestinationBranch, cmbCategory, cmbPeriodicity, dtpFromDate, dtpToDate };
+            NonSummableColumns = new[] { "MRP", "COSTPRICEWOT", "COSTPRICEWT", "COSTPRICETAX", "TRAYNUMBER" };
             SetFocusControls(cmbPeriodicity, cmbItemCode, specificColumnHeaders);
         }
 
@@ -70,16 +80,40 @@ namespace NSRetail.ReportForms.Stock.TransactionReports
             SetPeriodicty(cmbPeriodicity, dtpFromDate, dtpToDate, true);
         }
 
+        public override void ControlBoundCompleted()
+        {
+            var active = Utility.GetBranchList();
+            cmbBranch.Properties.DataSource = active;
+            cmbBranch.CheckAll();
+            cmbDestinationBranch.Properties.DataSource = new DataView(active) { RowFilter = "BRANCHID IN (45, 100)" }.ToTable();
+            cmbDestinationBranch.CheckAll();
+            cmbCategory.Properties.DataSource = Utility.CategoryID == 13
+                ? Utility.GetCategoryListExceptAll()
+                : Utility.GetCategoryListFilteredByUser();
+            cmbCategory.CheckAll();
+        }
+
+        public override bool ValidateMandatoryFields()
+        {
+            if (!base.ValidateMandatoryFields()) return false;
+            if (dtpFromDate.DateTime.Date <= dtpToDate.DateTime.Date) return true;
+            XtraMessageBox.Show("From Date must be on or before To Date.", "Branch Refund Receipts");
+            dtpFromDate.Focus();
+            return false;
+        }
+
         public override object GetData()
         {
             int rowhandle = searchLookUpEdit1View.LocateByValue("ITEMCODEID", cmbItemCode.EditValue);
+            object itemId = searchLookUpEdit1View.GetRowCellValue(rowhandle, "ITEMID");
             Dictionary<string, object> parameters = new Dictionary<string, object>
             {
                 { "BranchID", cmbBranch.EditValue }
+                , { "DestinationBranchID", cmbDestinationBranch.EditValue }
                 , { "FromDate", dtpFromDate.EditValue }
                 , { "ToDate", dtpToDate.EditValue }
                 , { "Periodicity", cmbPeriodicity.EditValue }
-                , { "ITEMID", searchLookUpEdit1View.GetRowCellValue(rowhandle, "ITEMID")}
+                , { "ITEMID", rowhandle < 0 || itemId == null ? 0 : itemId }
                 , { "CategoryID", cmbCategory.EditValue }
             };
 

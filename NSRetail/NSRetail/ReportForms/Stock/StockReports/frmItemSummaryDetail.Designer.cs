@@ -38,8 +38,14 @@
             this.tbBRefunds = new DevExpress.XtraTab.XtraTabPage();
             this.gcBRefunds = new DevExpress.XtraGrid.GridControl();
             this.gvBRefunds = new DevExpress.XtraGrid.Views.Grid.GridView();
+            this.tbSupplierReturns = new DevExpress.XtraTab.XtraTabPage();
+            this.tbAdjustments = new DevExpress.XtraTab.XtraTabPage();
             this.tbCRefunds = new DevExpress.XtraTab.XtraTabPage();
+            this.gcSupplierReturns = new DevExpress.XtraGrid.GridControl();
+            this.gcAdjustments = new DevExpress.XtraGrid.GridControl();
             this.gcCRefunds = new DevExpress.XtraGrid.GridControl();
+            this.gvSupplierReturns = new DevExpress.XtraGrid.Views.Grid.GridView();
+            this.gvAdjustments = new DevExpress.XtraGrid.Views.Grid.GridView();
             this.gvCRefunds = new DevExpress.XtraGrid.Views.Grid.GridView();
             ((System.ComponentModel.ISupportInitialize)(this.tcDetail)).BeginInit();
             this.tcDetail.SuspendLayout();
@@ -52,8 +58,14 @@
             this.tbBRefunds.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)(this.gcBRefunds)).BeginInit();
             ((System.ComponentModel.ISupportInitialize)(this.gvBRefunds)).BeginInit();
+            this.tbSupplierReturns.SuspendLayout();
+            this.tbAdjustments.SuspendLayout();
             this.tbCRefunds.SuspendLayout();
+            ((System.ComponentModel.ISupportInitialize)(this.gcSupplierReturns)).BeginInit();
+            ((System.ComponentModel.ISupportInitialize)(this.gcAdjustments)).BeginInit();
             ((System.ComponentModel.ISupportInitialize)(this.gcCRefunds)).BeginInit();
+            ((System.ComponentModel.ISupportInitialize)(this.gvSupplierReturns)).BeginInit();
+            ((System.ComponentModel.ISupportInitialize)(this.gvAdjustments)).BeginInit();
             ((System.ComponentModel.ISupportInitialize)(this.gvCRefunds)).BeginInit();
             this.SuspendLayout();
             // 
@@ -69,6 +81,8 @@
             this.tbDispatch,
             this.tbSales,
             this.tbBRefunds,
+            this.tbSupplierReturns,
+            this.tbAdjustments,
             this.tbCRefunds});
             // 
             // tbDispatch
@@ -177,6 +191,52 @@
             // 
             // frmItemSummaryDetail
             // 
+            this.tbSupplierReturns.Controls.Add(this.gcSupplierReturns);
+            this.tbSupplierReturns.Name = "tbSupplierReturns";
+            this.tbSupplierReturns.Size = new System.Drawing.Size(1046, 599);
+            this.tbSupplierReturns.Text = "Supplier Returns";
+            //
+            // gcSupplierReturns
+            //
+            this.gcSupplierReturns.Dock = System.Windows.Forms.DockStyle.Fill;
+            this.gcSupplierReturns.Location = new System.Drawing.Point(0, 0);
+            this.gcSupplierReturns.MainView = this.gvSupplierReturns;
+            this.gcSupplierReturns.Name = "gcSupplierReturns";
+            this.gcSupplierReturns.Size = new System.Drawing.Size(1046, 599);
+            this.gcSupplierReturns.TabIndex = 0;
+            this.gcSupplierReturns.ViewCollection.AddRange(new DevExpress.XtraGrid.Views.Base.BaseView[] {
+            this.gvSupplierReturns});
+            //
+            // gvSupplierReturns
+            //
+            this.gvSupplierReturns.GridControl = this.gcSupplierReturns;
+            this.gvSupplierReturns.Name = "gvSupplierReturns";
+            this.gvSupplierReturns.OptionsBehavior.Editable = false;
+            this.gvSupplierReturns.OptionsView.ShowFooter = true;
+            this.gvSupplierReturns.OptionsView.ShowGroupPanel = false;
+            this.tbAdjustments.Controls.Add(this.gcAdjustments);
+            this.tbAdjustments.Name = "tbAdjustments";
+            this.tbAdjustments.Size = new System.Drawing.Size(1046, 599);
+            this.tbAdjustments.Text = "Stock Adjustments";
+            //
+            // gcAdjustments
+            //
+            this.gcAdjustments.Dock = System.Windows.Forms.DockStyle.Fill;
+            this.gcAdjustments.Location = new System.Drawing.Point(0, 0);
+            this.gcAdjustments.MainView = this.gvAdjustments;
+            this.gcAdjustments.Name = "gcAdjustments";
+            this.gcAdjustments.Size = new System.Drawing.Size(1046, 599);
+            this.gcAdjustments.TabIndex = 0;
+            this.gcAdjustments.ViewCollection.AddRange(new DevExpress.XtraGrid.Views.Base.BaseView[] {
+            this.gvAdjustments});
+            //
+            // gvAdjustments
+            //
+            this.gvAdjustments.GridControl = this.gcAdjustments;
+            this.gvAdjustments.Name = "gvAdjustments";
+            this.gvAdjustments.OptionsBehavior.Editable = false;
+            this.gvAdjustments.OptionsView.ShowFooter = true;
+            this.gvAdjustments.OptionsView.ShowGroupPanel = false;
             this.AutoScaleDimensions = new System.Drawing.SizeF(7F, 15F);
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
             this.ClientSize = new System.Drawing.Size(1048, 624);
@@ -199,8 +259,14 @@
             this.tbBRefunds.ResumeLayout(false);
             ((System.ComponentModel.ISupportInitialize)(this.gcBRefunds)).EndInit();
             ((System.ComponentModel.ISupportInitialize)(this.gvBRefunds)).EndInit();
+            this.tbSupplierReturns.ResumeLayout(false);
+            this.tbAdjustments.ResumeLayout(false);
             this.tbCRefunds.ResumeLayout(false);
+            ((System.ComponentModel.ISupportInitialize)(this.gcSupplierReturns)).EndInit();
+            ((System.ComponentModel.ISupportInitialize)(this.gcAdjustments)).EndInit();
             ((System.ComponentModel.ISupportInitialize)(this.gcCRefunds)).EndInit();
+            ((System.ComponentModel.ISupportInitialize)(this.gvSupplierReturns)).EndInit();
+            ((System.ComponentModel.ISupportInitialize)(this.gvAdjustments)).EndInit();
             ((System.ComponentModel.ISupportInitialize)(this.gvCRefunds)).EndInit();
             this.ResumeLayout(false);
 
@@ -212,6 +278,8 @@
         private DevExpress.XtraTab.XtraTabPage tbDispatch;
         private DevExpress.XtraTab.XtraTabPage tbSales;
         private DevExpress.XtraTab.XtraTabPage tbBRefunds;
+        private DevExpress.XtraTab.XtraTabPage tbSupplierReturns;
+        private DevExpress.XtraTab.XtraTabPage tbAdjustments;
         private DevExpress.XtraTab.XtraTabPage tbCRefunds;
         private DevExpress.XtraGrid.GridControl gcDispatches;
         private DevExpress.XtraGrid.Views.Grid.GridView gvDispatches;
@@ -219,7 +287,11 @@
         private DevExpress.XtraGrid.Views.Grid.GridView gvSales;
         private DevExpress.XtraGrid.GridControl gcBRefunds;
         private DevExpress.XtraGrid.Views.Grid.GridView gvBRefunds;
+        private DevExpress.XtraGrid.GridControl gcSupplierReturns;
+        private DevExpress.XtraGrid.GridControl gcAdjustments;
         private DevExpress.XtraGrid.GridControl gcCRefunds;
+        private DevExpress.XtraGrid.Views.Grid.GridView gvSupplierReturns;
+        private DevExpress.XtraGrid.Views.Grid.GridView gvAdjustments;
         private DevExpress.XtraGrid.Views.Grid.GridView gvCRefunds;
     }
 }

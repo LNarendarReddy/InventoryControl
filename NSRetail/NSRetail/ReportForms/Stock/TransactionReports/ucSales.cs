@@ -11,6 +11,11 @@ namespace NSRetail.ReportForms.Stock.TransactionReports
         public ucSales()
         {
             InitializeComponent();
+            closureMode.Bind("Sales", dtpFromDate, dtpToDate, cmbPeriodicity,
+                () => { if (ResultGrid != null) ResultGrid.DataSource = null; });
+            MandatoryFields = new List<DevExpress.XtraEditors.BaseEdit>
+                { cmbBranch, cmbCategory, cmbPeriodicity, dtpFromDate, dtpToDate };
+            NonSummableColumns = new[] { "MRP", "SALEPRICE", "SALEPRICEWOT", "SALEPRICETAX" };
 
             Dictionary<string, string> specificColumnHeaders = new Dictionary<string, string>()
             {
@@ -66,6 +71,11 @@ namespace NSRetail.ReportForms.Stock.TransactionReports
             dtpToDate.EditValue = DateTime.Now;
             SetPeriodicty(cmbPeriodicity, dtpFromDate, dtpToDate, includeHourly: true, includeFinYearly: true);
         }
+        public override bool ValidateMandatoryFields()
+        {
+            return base.ValidateMandatoryFields() && closureMode.ValidateDates();
+        }
+
         public override object GetData()
         {
             int rowhandle = searchLookUpEdit1View.LocateByValue("ITEMCODEID", cmbItemCode.EditValue);
@@ -75,7 +85,8 @@ namespace NSRetail.ReportForms.Stock.TransactionReports
                 , { "FromDate", dtpFromDate.EditValue }
                 , { "ToDate", dtpToDate.EditValue }
                 , { "Periodicity", cmbPeriodicity.EditValue }
-                , { "ITEMID", searchLookUpEdit1View.GetRowCellValue(rowhandle, "ITEMID")}
+                , { "Running", closureMode.Running }
+                , { "ITEMID", rowhandle < 0 ? 0 : searchLookUpEdit1View.GetRowCellValue(rowhandle, "ITEMID")}
                 , { "CategoryID", cmbCategory.EditValue }
                 , { "UnmaskCustomerPhone", AccessUtility.HasAccess("825FBF84-8FEB-4B5F-AB33-561A4751A76A::Execute") }
             };

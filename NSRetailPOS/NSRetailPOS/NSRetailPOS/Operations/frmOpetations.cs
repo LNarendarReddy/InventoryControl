@@ -93,15 +93,7 @@ namespace NSRetailPOS.Operations
             }.Show();
         }
 
-        private void btnSupplierReturns_ItemClick(object sender, ItemClickEventArgs e)
-        {
-            frmSupplierReturns obj = new frmSupplierReturns();
-            obj.ShowInTaskbar = false;
-            obj.WindowState = FormWindowState.Maximized;
-            obj.IconOptions.ShowIcon = false;
-            obj.MdiParent = this;
-            obj.Show();
-        }
+        // Reintroduce POS supplier returns only through the Warehouse debit note workflow.
 
         private void bbiBranchExpenses_ItemClick(object sender, ItemClickEventArgs e)
         {

@@ -24,6 +24,12 @@ namespace NSRetail.ReportForms.Stock.StockReports
             MandatoryFields = new List<BaseEdit> { cmbBranch, dtpFromDate, dtpToDate };
             IncludeSettingsCollection = new List<IncludeSettings>
             {
+                new IncludeSettings("Category & Sub category", "IncludeCategory",
+                    new List<string> { "CATEGORYNAME", "SUBCATEGORYNAME" }, false),
+                new IncludeSettings("Classification & Sub classification", "IncludeClassification",
+                    new List<string> { "CLASSIFICATIONNAME", "SUBCLASSIFICATIONNAME" }, false),
+                new IncludeSettings("Brand & Manufacturer", "IncludeBrand",
+                    new List<string> { "BRANDNAME", "MANUFACTURERNAME" }, false),
                 new IncludeSettings("Closing Stock As On Date and Reconciliation", "IncludeClosingSnapshot",
                     new List<string> { "CLOSINGQUANTITY", "RECONCILIATIONQUANTITY" }, false)
             };
@@ -35,6 +41,12 @@ namespace NSRetail.ReportForms.Stock.StockReports
         {
             var columnHeaders = new Dictionary<string, string>
             {
+                { "CATEGORYNAME", "Category" },
+                { "SUBCATEGORYNAME", "Sub category" },
+                { "CLASSIFICATIONNAME", "Classification" },
+                { "SUBCLASSIFICATIONNAME", "Sub classification" },
+                { "BRANDNAME", "Brand" },
+                { "MANUFACTURERNAME", "Manufacturer" },
                 { "HSNCODE", "HSN Code" },
                 { "GSTCODE", "GST Rate" },
                 { "STOCKUNIT", "Stock Unit" },

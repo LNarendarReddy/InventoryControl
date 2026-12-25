@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.Data;
 using System.Drawing;
+using System.Windows.Forms;
 
 namespace NSRetail.ReportForms.Stock.StockReports
 {
@@ -13,6 +14,17 @@ namespace NSRetail.ReportForms.Stock.StockReports
         public frmItemLedger()
         {
             InitializeComponent();
+        }
+
+        protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
+        {
+            if (keyData == Keys.Escape)
+            {
+                Close();
+                return true;
+            }
+
+            return base.ProcessCmdKey(ref msg, keyData);
         }
 
         private void frmItemLedger_Load(object sender, EventArgs e)
@@ -54,12 +66,14 @@ namespace NSRetail.ReportForms.Stock.StockReports
                     , { "IncludeItem", chkIncludeItem.EditValue }
                 };
                 
+                decimal? stockQuantity = null;
                 DataSet ds = reportRepository.GetStockSummaryByID(sluSKUCode.EditValue, cmbBranch.EditValue);
                 if (ds != null && ds.Tables[0].Rows.Count > 0)
                 {
-                    txtQuantity.EditValue = 
+                    stockQuantity =
                         Convert.ToDecimal(!Convert.ToBoolean(ds.Tables[0].Rows[0]["ISOPENITEM"].ToString()) ? 
                         ds.Tables[0].Rows[0][0] : ds.Tables[0].Rows[0][1]);
+                    txtQuantity.EditValue = stockQuantity;
                     if (ds.Tables[1].Rows.Count > 0)
                     {
                         txtInTransitQuantity.EditValue =
@@ -77,18 +91,13 @@ namespace NSRetail.ReportForms.Stock.StockReports
                 if (dtResult.Rows.Count > 0)
                 {
                     lastRowHandle = dtResult.Rows.Count - 1;
-                    if (lastRowHandle > 0)
+                    DataRow closingRow = dtResult.Rows[lastRowHandle];
+                    if (stockQuantity.HasValue && !closingRow.IsNull("RUNNINGBAL"))
                     {
-                        if ((DateTime)dtResult.Rows[lastRowHandle]["TRANSACTIONDATE"] == DateTime.Now.Date
-                            && dtResult.Rows[lastRowHandle]["TRANSACTIONTYPE"].ToString() == "Sale")
-                        {
-                            lastRowHandle--;
-                        }
+                        bool isMatched = stockQuantity.Value == Convert.ToDecimal(closingRow["RUNNINGBAL"]);
+                        peMatched.EditValue = isMatched ? Properties.Resources.apply_16x16 : Properties.Resources.cancel_16x16;
+                        closingRow["ISMATCHED"] = isMatched;
                     }
-
-                    bool isMatched = txtQuantity.EditValue.Equals(Convert.ToDecimal(dtResult.Rows[lastRowHandle]["RUNNINGBAL"]));
-                    this.peMatched.EditValue = isMatched ? Properties.Resources.apply_16x16 : Properties.Resources.cancel_16x16;
-                    dtResult.Rows[lastRowHandle]["ISMATCHED"] = isMatched;
                 }
 
                 gcItems.DataSource = dtResult;

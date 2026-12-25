@@ -1,4 +1,17 @@
-﻿v4.3.4
+﻿v4.3.6
+-- Item Ledger and Item Summary use the updated Stock Register movement rules. Press Esc to close either report. Item Ledger compares its final closing balance with the stored stock quantity.
+-- Purchases uses the stock receiving date and shows actual purchase values and average costs, with and without GST.
+-- Dispatches has Dispatch Out and Dispatch In views. Out uses the submission date and dispatched quantity. In uses the acceptance date and accepted quantity. Store Stock Inward combines direct purchases and accepted dispatches.
+-- Sales and Customer Refunds have separate Processed and Running views. Running shows today's unprocessed transactions.
+-- Branch Refunds excludes rejected items. Warehouse Branch Refund Receipts shows the destination and uses the posted parent quantity where applicable. Use Original Refund Item to trace conversions.
+-- Supplier Refunds defaults to All posted returns, including write-offs. It keeps the existing filters and shows actual refund values alongside average-cost stock values.
+
+v4.3.5
+-- Under Stock Reports, expand Stock As On Date or Stock Register and select Warehouse, Branch or Damage & Wastage.
+-- In Stock Register, use Include Settings to show category and subcategory, classification and subclassification, or brand and manufacturer.
+-- Improved performance for Stock As On Date, Stock Register and Profitability Periodicity reports.
+
+v4.3.4
 -- Create a Combo Offer with at least two different products. In View Items, set the MRP, required quantity and pricing for each product.
 -- In Deals, use Offer Exclusion on Bill Value deals to exclude individual item codes or entire categories from the qualifying bill amount.
 -- Stock as on Date (Damage & Wastage) now has separate options for Latest Supplier and Refund Path (RTV or NRTV). Latest Supplier always shows the current supplier, even for past report dates.

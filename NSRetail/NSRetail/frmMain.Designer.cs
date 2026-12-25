@@ -61,7 +61,6 @@
             this.btnStockCounting = new DevExpress.XtraBars.BarButtonItem();
             this.btnBranchRefund = new DevExpress.XtraBars.BarButtonItem();
             this.btnDayClosure = new DevExpress.XtraBars.BarButtonItem();
-            this.btnRunningSale = new DevExpress.XtraBars.BarButtonItem();
             this.lblUserName = new DevExpress.XtraBars.BarStaticItem();
             this.lblVersion = new DevExpress.XtraBars.BarStaticItem();
             this.btnTaxWiseSales = new DevExpress.XtraBars.BarButtonItem();
@@ -183,7 +182,6 @@
             this.btnStockCounting,
             this.btnBranchRefund,
             this.btnDayClosure,
-            this.btnRunningSale,
             this.lblUserName,
             this.lblVersion,
             this.btnTaxWiseSales,
@@ -574,22 +572,6 @@
             this.btnDayClosure.ItemAppearance.Pressed.Font = ((System.Drawing.Font)(resources.GetObject("btnDayClosure.ItemAppearance.Pressed.Font")));
             this.btnDayClosure.ItemAppearance.Pressed.Options.UseFont = true;
             this.btnDayClosure.Name = "btnDayClosure";
-            // 
-            // btnRunningSale
-            // 
-            resources.ApplyResources(this.btnRunningSale, "btnRunningSale");
-            this.btnRunningSale.Enabled = false;
-            this.btnRunningSale.Id = 38;
-            this.btnRunningSale.ImageOptions.SvgImage = ((DevExpress.Utils.Svg.SvgImage)(resources.GetObject("btnRunningSale.ImageOptions.SvgImage")));
-            this.btnRunningSale.ItemAppearance.Disabled.Font = ((System.Drawing.Font)(resources.GetObject("btnRunningSale.ItemAppearance.Disabled.Font")));
-            this.btnRunningSale.ItemAppearance.Disabled.Options.UseFont = true;
-            this.btnRunningSale.ItemAppearance.Hovered.Font = ((System.Drawing.Font)(resources.GetObject("btnRunningSale.ItemAppearance.Hovered.Font")));
-            this.btnRunningSale.ItemAppearance.Hovered.Options.UseFont = true;
-            this.btnRunningSale.ItemAppearance.Normal.Font = ((System.Drawing.Font)(resources.GetObject("btnRunningSale.ItemAppearance.Normal.Font")));
-            this.btnRunningSale.ItemAppearance.Normal.Options.UseFont = true;
-            this.btnRunningSale.ItemAppearance.Pressed.Font = ((System.Drawing.Font)(resources.GetObject("btnRunningSale.ItemAppearance.Pressed.Font")));
-            this.btnRunningSale.ItemAppearance.Pressed.Options.UseFont = true;
-            this.btnRunningSale.Name = "btnRunningSale";
             // 
             // lblUserName
             // 
@@ -1298,7 +1280,6 @@
         private DevExpress.XtraBars.Ribbon.RibbonPageGroup ribbonPageGroup11;
         private DevExpress.XtraBars.Ribbon.RibbonPageGroup ribbonPageGroup12;
         private DevExpress.XtraBars.BarButtonItem btnDayClosure;
-        private DevExpress.XtraBars.BarButtonItem btnRunningSale;
         private DevExpress.XtraBars.BarStaticItem lblUserName;
         private DevExpress.XtraBars.BarStaticItem lblVersion;
         private DevExpress.XtraBars.BarButtonItem btnTaxWiseSales;
