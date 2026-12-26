@@ -50,7 +50,8 @@
             this.dtpPeriodicity = new DevExpress.XtraEditors.Repository.RepositoryItemDateEdit();
             this.Root = new DevExpress.XtraLayout.LayoutControlGroup();
             this.layoutControlItem2 = new DevExpress.XtraLayout.LayoutControlItem();
-            this.emptySpaceItem2 = new DevExpress.XtraLayout.EmptySpaceItem();
+            this.emptySpaceItem2 = new DevExpress.XtraLayout.LayoutControlItem();
+            this.reportModeHint = new DevExpress.XtraEditors.LabelControl();
             this.layoutControlItem3 = new DevExpress.XtraLayout.LayoutControlItem();
             this.layoutControlItem5 = new DevExpress.XtraLayout.LayoutControlItem();
             this.layoutControlItem1 = new DevExpress.XtraLayout.LayoutControlItem();
@@ -98,6 +99,7 @@
             // 
             this.layoutControl1.Controls.Add(this.lblContextOptions);
             this.layoutControl1.Controls.Add(this.labelControl2);
+            this.layoutControl1.Controls.Add(this.reportModeHint);
             this.layoutControl1.Controls.Add(this.labelControl1);
             this.layoutControl1.Controls.Add(this.lblRecordCount);
             this.layoutControl1.Controls.Add(this.btnClose);
@@ -282,7 +284,13 @@
             // 
             // emptySpaceItem2
             // 
-            this.emptySpaceItem2.AllowHotTrack = false;
+            this.reportModeHint.Name = "reportModeHint";
+            this.reportModeHint.AutoSizeMode = DevExpress.XtraEditors.LabelAutoSizeMode.None;
+            this.reportModeHint.Appearance.Options.UseTextOptions = true;
+            this.reportModeHint.Appearance.TextOptions.Trimming = DevExpress.Utils.Trimming.EllipsisCharacter;
+            this.reportModeHint.Appearance.TextOptions.VAlignment = DevExpress.Utils.VertAlignment.Center;
+            this.emptySpaceItem2.Control = this.reportModeHint;
+            this.emptySpaceItem2.TextVisible = false;
             this.emptySpaceItem2.Location = new System.Drawing.Point(117, 0);
             this.emptySpaceItem2.Name = "emptySpaceItem2";
             this.emptySpaceItem2.Size = new System.Drawing.Size(10, 34);
@@ -476,6 +484,7 @@
             this.pcSearchCriteria.AutoSize = true;
             this.pcSearchCriteria.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink;
             this.pcSearchCriteria.BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.Simple;
+            this.pcSearchCriteria.AutoScroll = true;
             this.pcSearchCriteria.Dock = System.Windows.Forms.DockStyle.Fill;
             this.pcSearchCriteria.Location = new System.Drawing.Point(0, 0);
             this.pcSearchCriteria.Margin = new System.Windows.Forms.Padding(0);
@@ -546,7 +555,8 @@
         private DevExpress.XtraGrid.GridControl gcResults;
         private DevExpress.XtraGrid.Views.Grid.GridView gvResults;
         private DevExpress.XtraLayout.LayoutControlItem layoutControlItem2;
-        private DevExpress.XtraLayout.EmptySpaceItem emptySpaceItem2;
+        private DevExpress.XtraLayout.LayoutControlItem emptySpaceItem2;
+        private DevExpress.XtraEditors.LabelControl reportModeHint;
         private DevExpress.XtraLayout.LayoutControlItem layoutControlItem3;
         private DevExpress.XtraLayout.LayoutControlItem layoutControlItem5;
         private DevExpress.XtraBars.Docking.DockManager dockManager1;

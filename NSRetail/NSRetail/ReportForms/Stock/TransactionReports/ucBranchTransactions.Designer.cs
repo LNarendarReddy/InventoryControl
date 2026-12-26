@@ -31,6 +31,7 @@
             this.dispatchPanel = new System.Windows.Forms.Panel();
             this.dispatchType = new DevExpress.XtraEditors.RadioGroup();
             this.dispatchHint = new DevExpress.XtraEditors.LabelControl();
+            this.closureHint = new DevExpress.XtraEditors.LabelControl();
             this.closureMode = new NSRetail.ReportForms.Stock.TransactionReports.ucClosureMode();
             this.layoutControl1 = new DevExpress.XtraLayout.LayoutControl();
             this.dtpFromDate = new DevExpress.XtraEditors.DateEdit();
@@ -76,26 +77,35 @@
             ((System.ComponentModel.ISupportInitialize)(this.dispatchType.Properties)).BeginInit();
             this.SuspendLayout();
             //
+            // closureHint
+            //
+            this.closureHint.AutoSizeMode = DevExpress.XtraEditors.LabelAutoSizeMode.None;
+            this.closureHint.Dock = System.Windows.Forms.DockStyle.Fill;
+            this.closureHint.Padding = new System.Windows.Forms.Padding(10, 0, 0, 0);
+            this.closureHint.Name = "closureHint";
+            this.closureHint.Visible = false;
+            //
             // closureMode
             //
-            this.closureMode.Dock = System.Windows.Forms.DockStyle.Top;
+            this.closureMode.Dock = System.Windows.Forms.DockStyle.Fill;
             this.closureMode.Name = "closureMode";
-            this.closureMode.Size = new System.Drawing.Size(1226, 36);
+            this.closureMode.Visible = false;
+            this.closureMode.Size = new System.Drawing.Size(348, 44);
             this.closureMode.TabIndex = 0;
             //
             // dispatchPanel
             //
-            this.dispatchPanel.Controls.Add(this.dispatchHint);
             this.dispatchPanel.Controls.Add(this.dispatchType);
-            this.dispatchPanel.Dock = System.Windows.Forms.DockStyle.Top;
+            this.dispatchPanel.Dock = System.Windows.Forms.DockStyle.Fill;
             this.dispatchPanel.Name = "dispatchPanel";
-            this.dispatchPanel.Padding = new System.Windows.Forms.Padding(10, 3, 10, 0);
+            this.dispatchPanel.Visible = false;
+            this.dispatchPanel.Padding = new System.Windows.Forms.Padding(0);
             this.dispatchPanel.Size = new System.Drawing.Size(1226, 36);
             this.dispatchPanel.TabIndex = 0;
             //
             // dispatchType
             //
-            this.dispatchType.Dock = System.Windows.Forms.DockStyle.Left;
+            this.dispatchType.Dock = System.Windows.Forms.DockStyle.Fill;
             this.dispatchType.EditValue = "IN";
             this.dispatchType.Name = "dispatchType";
             this.dispatchType.Properties.Columns = 2;
@@ -113,6 +123,7 @@
             this.dispatchHint.AutoSizeMode = DevExpress.XtraEditors.LabelAutoSizeMode.None;
             this.dispatchHint.Dock = System.Windows.Forms.DockStyle.Fill;
             this.dispatchHint.Name = "dispatchHint";
+            this.dispatchHint.Visible = false;
             this.dispatchHint.Padding = new System.Windows.Forms.Padding(12, 0, 0, 0);
             this.dispatchHint.TabIndex = 1;
             // 
@@ -126,7 +137,7 @@
             this.layoutControl1.Controls.Add(this.cmbItemCode);
             this.layoutControl1.Controls.Add(this.cmbCategory);
             this.layoutControl1.Dock = System.Windows.Forms.DockStyle.Fill;
-            this.layoutControl1.Location = new System.Drawing.Point(0, 72);
+            this.layoutControl1.Location = new System.Drawing.Point(0, 0);
             this.layoutControl1.Name = "layoutControl1";
             this.layoutControl1.Root = this.Root;
             this.layoutControl1.Size = new System.Drawing.Size(1226, 44);
@@ -360,11 +371,13 @@
             // 
             this.AutoScaleDimensions = new System.Drawing.SizeF(7F, 15F);
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
+            this.Controls.Add(this.closureHint);
+            this.Controls.Add(this.dispatchHint);
             this.Controls.Add(this.layoutControl1);
             this.Controls.Add(this.closureMode);
             this.Controls.Add(this.dispatchPanel);
             this.Name = "ucBranchTransactions";
-            this.Size = new System.Drawing.Size(1226, 116);
+            this.Size = new System.Drawing.Size(1226, 44);
             this.Load += new System.EventHandler(this.ucDispatches_Load);
             ((System.ComponentModel.ISupportInitialize)(this.layoutControl1)).EndInit();
             this.layoutControl1.ResumeLayout(false);
@@ -394,6 +407,7 @@
 
         #endregion
 
+        private DevExpress.XtraEditors.LabelControl closureHint;
         private NSRetail.ReportForms.Stock.TransactionReports.ucClosureMode closureMode;
         private DevExpress.XtraLayout.LayoutControl layoutControl1;
         private DevExpress.XtraEditors.DateEdit dtpFromDate;

@@ -15,7 +15,6 @@ namespace NSRetail.ReportForms.Stock.TransactionReports
                 { "SourceBranch", "Source Branch" },
                 { "PERIODOCITY", "Debit Note Period" },
                 { "SUPPLIERRETURNSNO", "Debit Note #" },
-                { "STOCKUNIT", "Stock Unit" },
                 { "QUANTITY", "Refund Quantity" },
                 { "COSTPRICEWOT", "Actual Cost WOT" },
                 { "COSTPRICEWT", "Actual Cost WT" },
@@ -37,7 +36,7 @@ namespace NSRetail.ReportForms.Stock.TransactionReports
 
                 , new IncludeSettings("Item details", "IncludeItem", new List<string>{
                     "SKUCODE", "VENDORSKUCODE", "ITEMNAME", "ITEMCODE", "HSNCODE", "MRP", "GSTCODE",
-                    "COSTPRICEWOT", "COSTPRICEWT", "COSTPRICETAX" })
+                    "COSTPRICEWOT", "COSTPRICEWT", "COSTPRICETAX" }, true)
 
                 , new IncludeSettings("Category", "IncludeCategory", new List<string>{ "CATEGORYNAME" })
 

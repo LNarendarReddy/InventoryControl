@@ -20,23 +20,13 @@ namespace NSRetail.ReportForms.Stock.TransactionReports
         {
             ReportType = _ReportType;
             InitializeComponent();
-            if (ReportType != "C")
+            if (ReportType == "C")
             {
-                closureMode.Visible = false;
-                Height -= closureMode.Height;
-            }
-            else
-            {
-                closureMode.Bind("Refunds", dtpFromDate, dtpToDate, cmbPeriodicity,
+                closureMode.Bind("Refunds", dtpFromDate, dtpToDate, cmbPeriodicity, closureHint,
                     () => { if (ResultGrid != null) ResultGrid.DataSource = null; });
                 MandatoryFields = new List<BaseEdit> { cmbBranch, cmbCategory, cmbPeriodicity, dtpFromDate, dtpToDate };
                 NonSummableColumns = new[] { "MRP", "COSTPRICEWOT", "COSTPRICEWT", "COSTPRICETAX",
                     "SALEPRICEWOT", "SALEPRICEWT", "SALEPRICETAX" };
-            }
-            if (ReportType != "D")
-            {
-                dispatchPanel.Visible = false;
-                Height -= dispatchPanel.Height;
             }
             if (ReportType == "D" || ReportType == "I")
             {
@@ -91,7 +81,7 @@ namespace NSRetail.ReportForms.Stock.TransactionReports
                 new IncludeSettings("Date", "IncludeDate", new List<string>{ "PERIODOCITY" },true)
                 , new IncludeSettings("Item details", "IncludeItem", new List<string>{ "SKUCODE", "ITEMNAME", "ITEMCODE", "MRP",
                     "COSTPRICEWOT", "COSTPRICEWT", "COSTPRICETAX", "SALEPRICEWOT", "SALEPRICEWT", "SALEPRICETAX", "QUANTITY",
-                "REFUNDSTATUS", "APPROVEDBY", "APPROVEDDATE", "GSTCODE", "HSNCODE" })
+                "REFUNDSTATUS", "APPROVEDBY", "APPROVEDDATE", "GSTCODE", "HSNCODE" }, true)
                 , new IncludeSettings("Branch", "IncludeBranch", new List<string>{ "BRANCHNAME" },true)
                 , new IncludeSettings("Category", "IncludeCategory", new List<string>{ "CATEGORYNAME" })
                 , new IncludeSettings("SubCategory", "IncludeSubCategory", new List<string>{ "SUBCATEGORYNAME" })
@@ -105,7 +95,6 @@ namespace NSRetail.ReportForms.Stock.TransactionReports
                 NonSummableColumns = new[] { "MRP", "COSTPRICEWOT", "COSTPRICEWT", "COSTPRICETAX", "TRAYNUMBER" };
                 specificColumnHeaders["BRANCHNAME"] = "Source Branch";
                 specificColumnHeaders["DestinationBranch"] = "Destination";
-                specificColumnHeaders["STOCKUNIT"] = "Stock Unit";
                 specificColumnHeaders["QUANTITY"] = "Refund Quantity";
                 specificColumnHeaders["PERIODOCITY"] = "Submission Period";
                 specificColumnHeaders["COSTPRICEWOT"] = "Average Cost WOT";
@@ -144,7 +133,7 @@ namespace NSRetail.ReportForms.Stock.TransactionReports
             var headers = new Dictionary<string, string>
             {
                 { "PERIODOCITY", "Period" }, { "BRANCHNAME", "To Branch" }, { "FROMBRANCH", "From Branch" },
-                { "DISPATCHNUMBER", "Dispatch #" }, { "TRAYNUMBER", "Tray #" }, { "STOCKUNIT", "Stock Unit" },
+                { "DISPATCHNUMBER", "Dispatch #" }, { "TRAYNUMBER", "Tray #" },
                 { "BRANDNAME", "Brand" }, { "MANUFACTURERNAME", "Manufacturer" },
                 { "SALEPRICEWOT", "Sale Price WOT" }, { "SALEPRICEWT", "Sale Price WT" }, { "SALEPRICETAX", "Sale Price Tax" },
                 { "TOTALSPWOT", "Total SP WOT" }, { "TOTALSPWT", "Total SP WT" }, { "TOTALSPTAX", "Total SP Tax" }
@@ -156,7 +145,7 @@ namespace NSRetail.ReportForms.Stock.TransactionReports
                 new IncludeSettings("To Branch", "IncludeBranch", new List<string> { "BRANCHNAME" }, true),
                 new IncludeSettings("Item details", "IncludeItem", new List<string>
                     { "SKUCODE", "ITEMNAME", "ITEMCODE", "MRP", "GSTCODE", "Avg. CP WOT", "Avg. CP WT", "Avg. CP Tax",
-                      "SALEPRICEWOT", "SALEPRICEWT", "SALEPRICETAX" }),
+                      "SALEPRICEWOT", "SALEPRICEWT", "SALEPRICETAX" }, true),
                 new IncludeSettings("Category", "IncludeCategory", new List<string> { "CATEGORYNAME" }),
                 new IncludeSettings("Subcategory", "IncludeSubCategory", new List<string> { "SUBCATEGORYNAME" }),
                 new IncludeSettings("Brand", "IncludeBrand", new List<string> { "BRANDNAME" }),
@@ -175,7 +164,6 @@ namespace NSRetail.ReportForms.Stock.TransactionReports
             {
                 { "PERIODOCITY", "Period" },
                 { "RECEIVINGBRANCH", "To Branch" },
-                { "STOCKUNIT", "Stock Unit" },
                 { "PURCHASEVALUEWOT", "Actual Purchase Value WOT" },
                 { "PURCHASEVALUEWT", "Actual Purchase Value WT" },
                 { "AVGCOSTPRICEWOT", "Average Cost Price WOT" },
@@ -202,7 +190,7 @@ namespace NSRetail.ReportForms.Stock.TransactionReports
             {
                 new IncludeSettings("Date", "IncludeDate", new List<string> { "PERIODOCITY" }, true),
                 new IncludeSettings("Item details", "IncludeItem", new List<string>
-                    { "SKUCODE", "ITEMNAME", "ITEMCODE", "MRP", "COSTPRICEWOT", "COSTPRICEWT", "COSTPRICETAX", "AVGCOSTPRICEWOT", "AVGCOSTPRICEWT" }),
+                    { "SKUCODE", "ITEMNAME", "ITEMCODE", "MRP", "COSTPRICEWOT", "COSTPRICEWT", "COSTPRICETAX", "AVGCOSTPRICEWOT", "AVGCOSTPRICEWT" }, true),
                 new IncludeSettings("Source", "IncludeSource", new List<string> { "SOURCE" }),
                 new IncludeSettings("Document Number", "IncludeDocumentNumber", new List<string> { "DOCUMENTNUMBER" }),
                 new IncludeSettings("Category", "IncludeCategory", new List<string> { "CATEGORYNAME" }),
@@ -255,6 +243,13 @@ namespace NSRetail.ReportForms.Stock.TransactionReports
                 : Utility.GetCategoryListFilteredByUser();
             cmbCategory.CheckAll();
         }
+
+        public override System.Windows.Forms.Control IncludeModeControl =>
+            ReportType == "C" ? (System.Windows.Forms.Control)closureMode
+                : ReportType == "D" ? dispatchPanel : null;
+
+        public override string ReportModeHint =>
+            ReportType == "C" ? closureHint.Text : ReportType == "D" ? dispatchHint.Text : string.Empty;
 
         private bool IsDispatchIn => Equals(dispatchType.EditValue, "IN");
 

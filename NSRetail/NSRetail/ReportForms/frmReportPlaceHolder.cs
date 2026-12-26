@@ -224,11 +224,14 @@ namespace NSRetail.ReportForms
             pcSearchCriteria.Controls.Add(selectedReportHolder.SearchCriteriaControl);
             selectedReportHolder.SearchCriteriaControl.Location = new System.Drawing.Point(2, 2);
 
+            reportModeHint.Text = selectedReportHolder.SearchCriteriaControl.ReportModeHint;
+            reportModeHint.ToolTip = reportModeHint.Text;
+
             lblContextOptions.Text = selectedReportHolder.SearchCriteriaControl.ContextmenuItems.Any()
                 ? $"Right click for options : {string.Join(", ", selectedReportHolder.SearchCriteriaControl.ContextmenuItems.Keys)}"
                 : string.Empty;
 
-            dpTop.ClientSize = new System.Drawing.Size(dpTop.Size.Width, selectedReportHolder.SearchCriteriaControl.Height + 46);
+            dpTop.ClientSize = new System.Drawing.Size(dpTop.Size.Width, selectedReportHolder.SearchCriteriaControl.Height + 50 + SystemInformation.HorizontalScrollBarHeight);
             dpTop.ResumeLayout();
             btnSearch.Enabled = true;
             btnReport.Enabled = true;            
@@ -303,10 +306,15 @@ namespace NSRetail.ReportForms
             }
             else if(e.KeyCode == Keys.F3 && selectedReportHolder.SearchCriteriaControl.ShowIncludeSetting)
             {
-                if(new frmIncludeExclude(selectedReportHolder.SearchCriteriaControl.IncludeSettingsCollection).ShowDialog()
-                    == DialogResult.OK)
+                using (var settings = new frmIncludeExclude(
+                    selectedReportHolder.SearchCriteriaControl.IncludeSettingsCollection,
+                    selectedReportHolder.SearchCriteriaControl.IncludeModeControl))
                 {
-                    btnSearch_Click(null, null);
+                    var result = settings.ShowDialog();
+                    reportModeHint.Text = selectedReportHolder.SearchCriteriaControl.ReportModeHint;
+                    reportModeHint.ToolTip = reportModeHint.Text;
+                    if (result == DialogResult.OK)
+                        btnSearch_Click(null, null);
                 }
 
                 e.Handled = true;

@@ -49,7 +49,6 @@ namespace NSRetail.ReportForms.Stock.StockReports
                 { "MANUFACTURERNAME", "Manufacturer" },
                 { "HSNCODE", "HSN Code" },
                 { "GSTCODE", "GST Rate" },
-                { "STOCKUNIT", "Stock Unit" },
                 { "OPENINGQUANTITY", "Opening Quantity" },
                 { "OPENINGVALUE", "Opening Value" },
                 { "PURCHASEQUANTITY", "Purchase Quantity" },

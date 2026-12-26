@@ -20,7 +20,6 @@ namespace NSRetail.ReportForms.Stock.TransactionReports
                 { "COSTPRICEWT", "Cost Price WT" },
                 { "FINALPRICEWOTAX", "Final Price WOT" },
                 { "FINALPRICE", "Final Price WT" },
-                { "STOCKUNIT", "Stock Unit" },
                 { "AVGCOSTPRICEWOT", "Average Cost Price WOT" },
                 { "AVGCOSTPRICEWT", "Average Cost Price WT" },
                 { "PURCHASECOSTVALUE", "Purchase Value at Avg Cost WOT" },
@@ -41,7 +40,7 @@ namespace NSRetail.ReportForms.Stock.TransactionReports
             IncludeSettingsCollection = new List<IncludeSettings>()
             {
                 new IncludeSettings("Date", "IncludeDate", new List<string>{ "PERIODOCITY" },true)
-                , new IncludeSettings("Item details", "IncludeItem", new List<string>{ "SKUCODE", "ITEMNAME", "ITEMCODE", "MRP", "COSTPRICEWOT", "COSTPRICEWT", "COSTPRICETAX", "AVGCOSTPRICEWOT", "AVGCOSTPRICEWT" })
+                , new IncludeSettings("Item details", "IncludeItem", new List<string>{ "SKUCODE", "ITEMNAME", "ITEMCODE", "MRP", "COSTPRICEWOT", "COSTPRICEWT", "COSTPRICETAX", "AVGCOSTPRICEWOT", "AVGCOSTPRICEWT" }, true)
                 , new IncludeSettings("Supplier", "IncludeSupplier", new List<string>{ "DEALERNAME", "SUPPLIERINVOICENO", "GSTIN" },true)
                 , new IncludeSettings("Category", "IncludeCategory", new List<string>{ "CATEGORYNAME" })
                 , new IncludeSettings("SubCategory", "IncludeSubCategory", new List<string>{ "SUBCATEGORYNAME" })

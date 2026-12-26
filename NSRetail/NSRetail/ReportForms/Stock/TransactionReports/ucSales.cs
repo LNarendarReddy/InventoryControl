@@ -11,7 +11,7 @@ namespace NSRetail.ReportForms.Stock.TransactionReports
         public ucSales()
         {
             InitializeComponent();
-            closureMode.Bind("Sales", dtpFromDate, dtpToDate, cmbPeriodicity,
+            closureMode.Bind("Sales", dtpFromDate, dtpToDate, cmbPeriodicity, closureHint,
                 () => { if (ResultGrid != null) ResultGrid.DataSource = null; });
             MandatoryFields = new List<DevExpress.XtraEditors.BaseEdit>
                 { cmbBranch, cmbCategory, cmbPeriodicity, dtpFromDate, dtpToDate };
@@ -46,8 +46,8 @@ namespace NSRetail.ReportForms.Stock.TransactionReports
             IncludeSettingsCollection = new List<IncludeSettings>()
             {
                 new IncludeSettings("Date", "IncludeDate", new List<string>{ "PERIODOCITY" },true)
-                , new IncludeSettings("Item details", "IncludeItem", new List<string>{ "SKUCODE", "ITEMNAME", "UQCCODE" })
-                , new IncludeSettings("Item Price details", "IncludeItemPrice", new List<string>{ "ITEMCODE", "MRP", "SALEPRICE", "SALEPRICEWOT", "SALEPRICETAX", "HSNCODE" })
+                , new IncludeSettings("Item details", "IncludeItem", new List<string>{ "SKUCODE", "ITEMNAME", "UQCCODE" }, true)
+                , new IncludeSettings("Item Price details", "IncludeItemPrice", new List<string>{ "ITEMCODE", "MRP", "SALEPRICE", "SALEPRICEWOT", "SALEPRICETAX", "HSNCODE" }, true)
                 , new IncludeSettings("Branch", "IncludeBranch", new List<string>{ "BRANCHNAME" },true)
                 , new IncludeSettings("Counter", "IncludeCounter", new List<string>{ "COUNTERNAME" })
                 , new IncludeSettings("Category", "IncludeCategory", new List<string>{ "CATEGORYNAME" })
@@ -65,6 +65,10 @@ namespace NSRetail.ReportForms.Stock.TransactionReports
 
             SetFocusControls(cmbPeriodicity, cmbItemCode, specificColumnHeaders);
         }
+        public override System.Windows.Forms.Control IncludeModeControl => closureMode;
+
+        public override string ReportModeHint => closureHint.Text;
+
         private void ucSales_Load(object sender, EventArgs e)
         {
             dtpFromDate.EditValue = DateTime.Now.AddDays(-7);

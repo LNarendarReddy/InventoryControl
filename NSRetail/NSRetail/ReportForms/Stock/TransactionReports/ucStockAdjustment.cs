@@ -1,4 +1,4 @@
-﻿using DataAccess;
+﻿using DevExpress.XtraEditors;
 using System;
 using System.Collections.Generic;
 
@@ -12,18 +12,11 @@ namespace NSRetail.ReportForms.Stock.TransactionReports
 
             Dictionary<string, string> specificColumnHeaders = new Dictionary<string, string>()
             {
-                { "COSTPRICEWOT", "Cost Price WOT" },
-                { "COSTPRICEWT", "Cost Price WT" },
-                { "COSTPRICETAX", "Cost Price Tax" },
-                { "SALEPRICEWOT", "Sale Price WOT" },
-                { "SALEPRICEWT", "Sale Price WT" },
-                { "SALEPRICETAX", "Sale Price TAX" },
+                { "PERIODOCITY", "Adjustment Date" },
+                { "NOCOSTLINES", "Lines Without Avg Cost" },
                 { "TOTALCPEWOT", "Total CP WOT" },
                 { "TOTALCPWT", "Total CP WT" },
                 { "TOTALCPTAX", "Total CP TAX" },
-                { "TOTALSPWOT", "Total SP WOT" },
-                { "TOTALSPWT", "Total SP WT" },
-                { "TOTALSPTAX", "Total SP TAX" },
                 { "CREATEDBY", "Created By" },
                 { "PREVQUANTITY", "Prev. Qty" },
                 { "ADJQUANTITY", "Adjusted Qty" },
@@ -42,19 +35,30 @@ namespace NSRetail.ReportForms.Stock.TransactionReports
                 new IncludeSettings("Date", "IncludeDate", new List<string>{ "PERIODOCITY" },true)
                 , new IncludeSettings("Time", "IncludeTime", new List<string>{ "CREATETIME" })
                 , new IncludeSettings("Item details", "IncludeItem", new List<string>{ 
-                    "SKUCODE", "ITEMNAME", "ITEMCODE", "MRP",
-                    "COSTPRICEWOT", "COSTPRICEWT", "COSTPRICETAX", "SALEPRICEWOT", "SALEPRICEWT", "SALEPRICETAX"
-                    , "PREVQUANTITY", "ADJQUANTITY", "AFTERQUANTITY", "CURQUANTITY" })
+                    "SKUCODE", "ITEMNAME", "ITEMCODE", "MRP", "SALEPRICE", "GSTCODE",
+                    "AVGCOSTPRICEWOT", "AVGCOSTPRICEWT", "AVGCOSTPRICETAX"
+                    , "PREVQUANTITY", "AFTERQUANTITY", "CURQUANTITY" }, true)
                 , new IncludeSettings("Branch", "IncludeBranch", new List<string>{ "BRANCHNAME" },true)
                 , new IncludeSettings("Category", "IncludeCategory", new List<string>{ "CATEGORYNAME" })
                 , new IncludeSettings("SubCategory", "IncludeSubCategory", new List<string>{ "SUBCATEGORYNAME" })
                 , new IncludeSettings("Created-By", "IncludeCreatedBy", new List<string>{ "CREATEDBY" })
                 , new IncludeSettings("Stock Adj. type & Description", "IncludeDescription", new List<string>{ "STOCKADJUSTMENTTYPE", "DESCRIPTION" })
                 , new IncludeSettings("Brand", "IncludeBrand", new List<string>{ "BRANDNAME" })
-                , new IncludeSettings("SubManufacturer", "IncludeManufacturer", new List<string>{ "MANUFACTURERNAME" })
+                , new IncludeSettings("Manufacturer", "IncludeManufacturer", new List<string>{ "MANUFACTURERNAME" })
             };
 
+            MandatoryFields = new List<BaseEdit> { cmbBranch, cmbCategory, dtpFromDate, dtpToDate };
+            NonSummableColumns = new[] { "MRP", "SALEPRICE", "AVGCOSTPRICEWOT", "AVGCOSTPRICEWT", "AVGCOSTPRICETAX" };
             SetFocusControls(cmbBranch, dtpToDate, specificColumnHeaders);
+        }
+
+        public override bool ValidateMandatoryFields()
+        {
+            if (!base.ValidateMandatoryFields()) return false;
+            if (dtpFromDate.DateTime.Date <= dtpToDate.DateTime.Date) return true;
+            XtraMessageBox.Show("From Date must be on or before To Date.", "Stock Adjustments");
+            dtpFromDate.Focus();
+            return false;
         }
 
         private void ucStockAdjustment_Load(object sender, EventArgs e)

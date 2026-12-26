@@ -84,7 +84,6 @@
             this.gridColumn65 = new DevExpress.XtraGrid.Columns.GridColumn();
             this.gridColumn66 = new DevExpress.XtraGrid.Columns.GridColumn();
             this.gridColumn67 = new DevExpress.XtraGrid.Columns.GridColumn();
-            this.colUnit = new DevExpress.XtraGrid.Columns.GridColumn();
             this.colPurchases = new DevExpress.XtraGrid.Columns.GridColumn();
             this.colDispatchOut = new DevExpress.XtraGrid.Columns.GridColumn();
             this.colSupplierReturn = new DevExpress.XtraGrid.Columns.GridColumn();
@@ -542,7 +541,6 @@
             this.gridColumn65,
             this.gridColumn66,
             this.gridColumn67,
-            this.colUnit,
             this.colPurchases,
             this.colDispatchOut,
             this.colSupplierReturn,
@@ -580,7 +578,7 @@
             this.gridColumn63.Summary.AddRange(new DevExpress.XtraGrid.GridSummaryItem[] {
             new DevExpress.XtraGrid.GridColumnSummaryItem(DevExpress.Data.SummaryItemType.Sum, "BRANCHSTOCK", "{0:0.##}")});
             this.gridColumn63.Visible = true;
-            this.gridColumn63.VisibleIndex = 3;
+            this.gridColumn63.VisibleIndex = 2;
             // 
             // gridColumn64
             // 
@@ -590,7 +588,7 @@
             this.gridColumn64.Summary.AddRange(new DevExpress.XtraGrid.GridSummaryItem[] {
             new DevExpress.XtraGrid.GridColumnSummaryItem(DevExpress.Data.SummaryItemType.Sum, "DISPATCHQUANTITY", "{0:0.##}")});
             this.gridColumn64.Visible = true;
-            this.gridColumn64.VisibleIndex = 5;
+            this.gridColumn64.VisibleIndex = 4;
             // 
             // gridColumn65
             // 
@@ -600,7 +598,7 @@
             this.gridColumn65.Summary.AddRange(new DevExpress.XtraGrid.GridSummaryItem[] {
             new DevExpress.XtraGrid.GridColumnSummaryItem(DevExpress.Data.SummaryItemType.Sum, "SALEQUANTITY", "{0:0.##}")});
             this.gridColumn65.Visible = true;
-            this.gridColumn65.VisibleIndex = 7;
+            this.gridColumn65.VisibleIndex = 6;
             // 
             // gridColumn66
             // 
@@ -610,7 +608,7 @@
             this.gridColumn66.Summary.AddRange(new DevExpress.XtraGrid.GridSummaryItem[] {
             new DevExpress.XtraGrid.GridColumnSummaryItem(DevExpress.Data.SummaryItemType.Sum, "BREFUNDQUANTITY", "{0:0.##}")});
             this.gridColumn66.Visible = true;
-            this.gridColumn66.VisibleIndex = 8;
+            this.gridColumn66.VisibleIndex = 7;
             // 
             // gridColumn67
             // 
@@ -620,7 +618,7 @@
             this.gridColumn67.Summary.AddRange(new DevExpress.XtraGrid.GridSummaryItem[] {
             new DevExpress.XtraGrid.GridColumnSummaryItem(DevExpress.Data.SummaryItemType.Sum, "CREFUNDQUANTITY", "{0:0.##}")});
             this.gridColumn67.Visible = true;
-            this.gridColumn67.VisibleIndex = 9;
+            this.gridColumn67.VisibleIndex = 8;
             // 
             // gridColumn68
             // 
@@ -629,35 +627,30 @@
             this.gridColumn68.Name = "gridColumn68";
             this.gridColumn68.Visible = true;
             this.gridColumn68.VisibleIndex = 1;
-            this.colUnit.Caption = "Unit";
-            this.colUnit.FieldName = "STOCKUNIT";
-            this.colUnit.Name = "colUnit";
-            this.colUnit.Visible = true;
-            this.colUnit.VisibleIndex = 2;
             this.colPurchases.Caption = "Purchases";
             this.colPurchases.FieldName = "PURCHASEQUANTITY";
             this.colPurchases.Name = "colPurchases";
             this.colPurchases.Summary.Add(new DevExpress.XtraGrid.GridColumnSummaryItem(DevExpress.Data.SummaryItemType.Sum, "PURCHASEQUANTITY", "{0:0.##}"));
             this.colPurchases.Visible = true;
-            this.colPurchases.VisibleIndex = 4;
+            this.colPurchases.VisibleIndex = 3;
             this.colDispatchOut.Caption = "Dispatch Out";
             this.colDispatchOut.FieldName = "DISPATCHOUTQUANTITY";
             this.colDispatchOut.Name = "colDispatchOut";
             this.colDispatchOut.Summary.Add(new DevExpress.XtraGrid.GridColumnSummaryItem(DevExpress.Data.SummaryItemType.Sum, "DISPATCHOUTQUANTITY", "{0:0.##}"));
             this.colDispatchOut.Visible = true;
-            this.colDispatchOut.VisibleIndex = 6;
+            this.colDispatchOut.VisibleIndex = 5;
             this.colSupplierReturn.Caption = "Supplier Returns";
             this.colSupplierReturn.FieldName = "SUPPLIERRETURNQUANTITY";
             this.colSupplierReturn.Name = "colSupplierReturn";
             this.colSupplierReturn.Summary.Add(new DevExpress.XtraGrid.GridColumnSummaryItem(DevExpress.Data.SummaryItemType.Sum, "SUPPLIERRETURNQUANTITY", "{0:0.##}"));
             this.colSupplierReturn.Visible = true;
-            this.colSupplierReturn.VisibleIndex = 10;
+            this.colSupplierReturn.VisibleIndex = 9;
             this.colAdjustment.Caption = "Adjustment";
             this.colAdjustment.FieldName = "STOCKADJUSTMENTQUANTITY";
             this.colAdjustment.Name = "colAdjustment";
             this.colAdjustment.Summary.Add(new DevExpress.XtraGrid.GridColumnSummaryItem(DevExpress.Data.SummaryItemType.Sum, "STOCKADJUSTMENTQUANTITY", "{0:0.##}"));
             this.colAdjustment.Visible = true;
-            this.colAdjustment.VisibleIndex = 11;
+            this.colAdjustment.VisibleIndex = 10;
             this.colReceivingBranch.Caption = "Received At";
             this.colReceivingBranch.FieldName = "BRANCHNAME";
             this.colReceivingBranch.Name = "colReceivingBranch";
@@ -1147,7 +1140,6 @@
         private DevExpress.XtraGrid.Columns.GridColumn gridColumn65;
         private DevExpress.XtraGrid.Columns.GridColumn gridColumn66;
         private DevExpress.XtraGrid.Columns.GridColumn gridColumn67;
-        private DevExpress.XtraGrid.Columns.GridColumn colUnit;
         private DevExpress.XtraGrid.Columns.GridColumn colPurchases;
         private DevExpress.XtraGrid.Columns.GridColumn colDispatchOut;
         private DevExpress.XtraGrid.Columns.GridColumn colSupplierReturn;

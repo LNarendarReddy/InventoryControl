@@ -5,6 +5,7 @@ namespace NSRetail.ReportForms.Stock.TransactionReports
 {
     public partial class ucClosureMode : XtraUserControl
     {
+        private LabelControl hint;
         private DateEdit fromDate, toDate;
         private LookUpEdit period;
         private object previousFrom, previousTo, previousPeriod;
@@ -18,8 +19,9 @@ namespace NSRetail.ReportForms.Stock.TransactionReports
 
         internal bool Running => Equals(mode.EditValue, true);
 
-        internal void Bind(string name, DateEdit from, DateEdit to, LookUpEdit periodicity, Action clear)
+        internal void Bind(string name, DateEdit from, DateEdit to, LookUpEdit periodicity, LabelControl hintControl, Action clear)
         {
+            hint = hintControl;
             transaction = name;
             fromDate = from;
             toDate = to;

@@ -15,13 +15,11 @@ namespace NSRetail.ReportForms.Stock.TransactionReports
                 { "PERIODOCITY", "Acceptance Period" },
                 { "ReceivingBranch", "Destination" },
                 { "SourceBranch", "Source Branch" },
-                { "STOCKUNIT", "Stock Unit" },
                 { "QUANTITY", "Received Quantity" },
                 { "ORIGINALSKU", "Original SKU" },
                 { "ORIGINALITEM", "Original Item" },
                 { "ORIGINALITEMCODE", "Original Item Code" },
                 { "ORIGINALQUANTITY", "Original Quantity" },
-                { "ORIGINALUNIT", "Original Unit" },
                 { "COSTPRICEWOT", "Average Cost WOT" },
                 { "COSTPRICEWT", "Average Cost WT" },
                 { "COSTPRICETAX", "Cost Price Tax" },
@@ -47,9 +45,9 @@ namespace NSRetail.ReportForms.Stock.TransactionReports
                 , new IncludeSettings("Item details", "IncludeItem", new List<string>{
                     "SKUCODE", "VENDORSKUCODE", "ITEMNAME", "ITEMCODE", "HSNCODE", "MRP", "GSTCODE",
                     "COSTPRICEWOT", "COSTPRICETAX", "COSTPRICEWT",
-                    "APPROVEDBY", "APPROVEDDATE" })
+                    "APPROVEDBY", "APPROVEDDATE" }, true)
                 , new IncludeSettings("Original refund item", "IncludeOriginalItem", new List<string>{
-                    "ORIGINALSKU", "ORIGINALITEM", "ORIGINALITEMCODE", "ORIGINALQUANTITY", "ORIGINALUNIT" })
+                    "ORIGINALSKU", "ORIGINALITEM", "ORIGINALITEMCODE", "ORIGINALQUANTITY" })
                 , new IncludeSettings("Tray Number", "IncludeTrayNumber", new List<string>{ "TRAYNUMBER" })
 
                 , new IncludeSettings("Source Branch", "IncludeBranch", new List<string>{ "SourceBranch" }, true)

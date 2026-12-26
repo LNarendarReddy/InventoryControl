@@ -6,6 +6,7 @@
         /// Required designer variable.
         /// </summary>
         private System.ComponentModel.IContainer components = null;
+        private System.Windows.Forms.Panel modePanel;
 
         /// <summary>
         /// Clean up any resources being used.
@@ -36,6 +37,7 @@
             this.gcColumnName = new DevExpress.XtraGrid.Columns.GridColumn();
             this.gcInclude = new DevExpress.XtraGrid.Columns.GridColumn();
             this.gcValue = new DevExpress.XtraGrid.Columns.GridColumn();
+            this.modePanel = new System.Windows.Forms.Panel();
             this.layoutControl1 = new DevExpress.XtraLayout.LayoutControl();
             this.btnApplyAndSearch = new DevExpress.XtraEditors.SimpleButton();
             this.Root = new DevExpress.XtraLayout.LayoutControlGroup();
@@ -187,13 +189,21 @@
             this.layoutControlItem3.TextSize = new System.Drawing.Size(0, 0);
             this.layoutControlItem3.TextVisible = false;
             // 
+            // modePanel
+            //
+            this.modePanel.Dock = System.Windows.Forms.DockStyle.Top;
+            this.modePanel.Height = 44;
+            this.modePanel.Padding = new System.Windows.Forms.Padding(12, 6, 12, 2);
+            this.modePanel.Name = "modePanel";
+            //
             // frmIncludeExclude
             // 
             this.AcceptButton = this.btnApplyAndSearch;
             this.AutoScaleDimensions = new System.Drawing.SizeF(7F, 15F);
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
-            this.ClientSize = new System.Drawing.Size(657, 272);
+            this.ClientSize = new System.Drawing.Size(657, 316);
             this.Controls.Add(this.layoutControl1);
+            this.Controls.Add(this.modePanel);
             this.IconOptions.ShowIcon = false;
             this.Name = "frmIncludeExclude";
             this.ShowInTaskbar = false;

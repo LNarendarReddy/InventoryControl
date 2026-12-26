@@ -1,4 +1,9 @@
-﻿v4.3.7
+﻿v4.3.8
+-- Bills by Amount uses the bill's closing date and branch. Includes closed bills that are processed or awaiting day closure, with faster retrieval and the existing payment breakdown.
+-- Transaction reports select Item details by default in F3. Sales also selects Item Price details. Users can untick these options before searching.
+-- Removed redundant Stock Unit columns from Stock Register, Item Summary and transaction reports.
+
+v4.3.7
 -- Added "Gateway transactions" option in Bills by amount report
 
 v4.3.6

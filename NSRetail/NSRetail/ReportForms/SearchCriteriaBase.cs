@@ -39,11 +39,15 @@ namespace NSRetail
 
         protected GridControl ResultGrid => frmReportPlaceHolder?.ResultsGrid;
 
+        public virtual Control IncludeModeControl => null;
+
+        public virtual string ReportModeHint => string.Empty;
+
         public bool ShowIncludeSetting => IncludeSettingsCollection != null && IncludeSettingsCollection.Any();
 
         protected override void OnLoad(EventArgs e)
         {
-            foreach(Control cntrl in this.Controls)
+            foreach (LayoutControl cntrl in GetSearchLayouts(this))
             {
                 if(cntrl.GetType() == typeof(LayoutControl))
                 {
@@ -69,11 +73,22 @@ namespace NSRetail
                             BindCategoryLookupedit(child);
                         }
                     }
-                    break;
                 }
             }
             ControlBoundCompleted();
             base.OnLoad(e);
+        }
+
+        private static IEnumerable<LayoutControl> GetSearchLayouts(Control parent)
+        {
+            foreach (Control child in parent.Controls)
+            {
+                if (child is LayoutControl layout)
+                    yield return layout;
+                else
+                    foreach (LayoutControl nested in GetSearchLayouts(child))
+                        yield return nested;
+            }
         }
 
         public SearchCriteriaBase()
