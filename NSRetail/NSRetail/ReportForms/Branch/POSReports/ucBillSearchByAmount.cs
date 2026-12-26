@@ -37,7 +37,8 @@ namespace NSRetail.ReportForms.Branch.POSReports
             { 
                 {"Items", "1414895B-9B4D-4413-BC82-D5410EB7DAC9" }, 
                 {"Print" , "4B326209-0095-413D-9DC6-6148E2A516DE" },
-                {"Print A4" , "4B326209-0095-413D-9DC6-6148E2A516DE" }
+                {"Print A4" , "4B326209-0095-413D-9DC6-6148E2A516DE" },
+                {"Gateway Transactions" , "DD047C7F-3A09-46D9-92D5-90EF87389F82" }
             };
 
             IncludeSettingsCollection = new List<IncludeSettings>
@@ -98,6 +99,19 @@ namespace NSRetail.ReportForms.Branch.POSReports
                 };
                 obj.IconOptions.ShowIcon = false;
                 obj.ShowDialog();
+            }
+            else if (buttonText == "Gateway Transactions")
+            {
+                Dictionary<string, object> parameters = new Dictionary<string, object>
+                {
+                    { "BillID", drFocusedRow["BILLID"] }
+                    , { "BranchCounterID", drFocusedRow["BRANCHCOUNTERID"] }
+                };
+                DataSet dsTransactions = new ReportRepository().GetReportDataset("USP_R_BILLGATEWAYTRANSACTIONS", parameters);
+                using (frmGatewayTransactions obj = new frmGatewayTransactions(dsTransactions))
+                {
+                    obj.ShowDialog();
+                }
             }
             else if(buttonText == "Print" || buttonText == "Print A4")
             {

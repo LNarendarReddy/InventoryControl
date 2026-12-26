@@ -1295,6 +1295,18 @@
     <Compile Include="ReportForms\Branch\POSReports\frmViewDCBills.Designer.cs">
       <DependentUpon>frmViewDCBills.cs</DependentUpon>
     </Compile>
+    <Compile Include="ReportForms\Branch\POSReports\frmGatewayTransactions.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="ReportForms\Branch\POSReports\frmGatewayTransactions.Designer.cs">
+      <DependentUpon>frmGatewayTransactions.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Utilities\ucJsonViewer.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="Utilities\ucJsonViewer.Designer.cs">
+      <DependentUpon>ucJsonViewer.cs</DependentUpon>
+    </Compile>
     <Compile Include="ReportForms\Branch\POSReports\frmViewDCItems.cs">
       <SubType>Form</SubType>
     </Compile>

@@ -1,4 +1,7 @@
-﻿v4.3.6
+﻿v4.3.7
+-- Added "Gateway transactions" option in Bills by amount report
+
+v4.3.6
 -- Item Ledger and Item Summary use the updated Stock Register movement rules. Press Esc to close either report. Item Ledger compares its final closing balance with the stored stock quantity.
 -- Purchases uses the stock receiving date and shows actual purchase values and average costs, with and without GST.
 -- Dispatches has Dispatch Out and Dispatch In views. Out uses the submission date and dispatched quantity. In uses the acceptance date and accepted quantity. Store Stock Inward combines direct purchases and accepted dispatches.
