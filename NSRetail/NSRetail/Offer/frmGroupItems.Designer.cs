@@ -2,6 +2,31 @@
 {
     partial class frmGroupItems
     {
+        // Deal-specific initial layout stays with the designer definition.
+        private void ConfigureOfferLayout(bool isCombo)
+        {
+            lciRequiredQuantity.Visibility = isCombo
+                ? DevExpress.XtraLayout.Utils.LayoutVisibility.Always : DevExpress.XtraLayout.Utils.LayoutVisibility.Never;
+            if (!isCombo) return;
+
+            layoutControlItem7.Visibility = DevExpress.XtraLayout.Utils.LayoutVisibility.Never;
+            lcbtnimport.Visibility = DevExpress.XtraLayout.Utils.LayoutVisibility.Never;
+            layoutControlItem2.Text = "SKU Code";
+            layoutControlItem4.Visibility = DevExpress.XtraLayout.Utils.LayoutVisibility.Never;
+            labelControl1.Text = "DS codes and MRP <= Offer Price are excluded.";
+            txtRequiredQuantity.ToolTip = "Required quantity combines all eligible EANs and MRPs of this SKU.";
+            layoutControlGroup1.Text = "Combo SKU Configuration";
+            gridColumn11.Visible = false;
+            gridColumn29.Visible = false;
+            gridColumn2.Caption = "SKU Code";
+            gridColumn2.FieldName = "SKUCODE";
+            gridColumn30.Visible = false;
+            gridColumn21.Visible = false;
+            colRequiredQuantity.VisibleIndex = 5;
+            foreach (DevExpress.XtraGrid.Columns.GridColumn column in gvItems.Columns)
+                if (column.FieldName == "MRP") column.Visible = false;
+        }
+
         /// <summary>
         /// Required designer variable.
         /// </summary>

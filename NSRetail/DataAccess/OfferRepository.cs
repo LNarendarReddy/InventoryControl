@@ -41,6 +41,18 @@ namespace DataAccess
 
     public class OfferRepository
     {
+        public DataTable GetComboItems()
+        {
+            using (SqlCommand command = new SqlCommand("dbo.USP_R_COMBO_ITEMS", SQLCon.Sqlconn()))
+            using (SqlDataAdapter adapter = new SqlDataAdapter(command))
+            {
+                command.CommandType = CommandType.StoredProcedure;
+                DataTable items = new DataTable();
+                adapter.Fill(items);
+                return items;
+            }
+        }
+
         public DataTable GetOfferType(object BaseType = null)
         {
             DataTable dtOfferType = new DataTable();

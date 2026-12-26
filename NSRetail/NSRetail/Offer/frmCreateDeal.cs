@@ -97,7 +97,7 @@ namespace NSRetail
                 int minimumProducts = ToInt(txtNumberOfItems.EditValue);
                 if (IsCombo && minimumProducts < 2)
                 {
-                    XtraMessageBox.Show("Enter at least two different products for a combo.",
+                    XtraMessageBox.Show("Enter at least two different SKUs for a combo.",
                         "Combo Offer", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     txtNumberOfItems.Focus();
                     return;
@@ -186,10 +186,7 @@ namespace NSRetail
 
         private void SetComboLayout()
         {
-            layoutControlGroup3.Visibility = IsCombo
-                ? DevExpress.XtraLayout.Utils.LayoutVisibility.Never
-                : DevExpress.XtraLayout.Utils.LayoutVisibility.Always;
-            layoutControlGroup2.Text = IsCombo ? "Buying Requirement (different products)" : "Buying Requirement";
+            ConfigureComboLayout(IsCombo);
             txtNumberOfItems.Properties.MaskSettings.Set("mask", IsCombo ? "d" : "n");
         }
 

@@ -1,4 +1,8 @@
-﻿v4.3.8
+﻿v4.3.9
+-- Combo Offers are configured by SKU in View Items. Set the required quantity and pricing once per SKU.
+-- At POS, eligible EANs and MRPs of the same SKU count together. Liquidation codes and variants with MRP at or below the fixed offer price do not count toward the combo.
+
+v4.3.8
 -- Bills by Amount uses the bill's closing date and branch. Includes closed bills that are processed or awaiting day closure, with faster retrieval and the existing payment breakdown.
 -- Transaction reports select Item details by default in F3. Sales also selects Item Price details. Users can untick these options before searching.
 -- Removed redundant Stock Unit columns from Stock Register, Item Summary and transaction reports.

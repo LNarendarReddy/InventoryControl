@@ -15,5 +15,7 @@ licenses.licx.bak
 *.licx
 _codex_build
 /Release/WarehouseAudit/
-/Database/Scripts/Migrations/
-/Database/Scripts/Checks/
+/Database/Scripts/Migrations/*
+!/Database/Scripts/Migrations/ComboSku_*.sql
+/Database/Scripts/Checks/*
+!/Database/Scripts/Checks/ComboSku*Validation.ps1

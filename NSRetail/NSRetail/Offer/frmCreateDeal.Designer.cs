@@ -2,6 +2,13 @@
 {
     partial class frmCreateDeal
     {
+        private void ConfigureComboLayout(bool isCombo)
+        {
+            layoutControlGroup3.Visibility = isCombo
+                ? DevExpress.XtraLayout.Utils.LayoutVisibility.Never : DevExpress.XtraLayout.Utils.LayoutVisibility.Always;
+            layoutControlGroup2.Text = isCombo ? "Buying Requirement (different SKUs)" : "Buying Requirement";
+        }
+
         /// <summary>
         /// Required designer variable.
         /// </summary>

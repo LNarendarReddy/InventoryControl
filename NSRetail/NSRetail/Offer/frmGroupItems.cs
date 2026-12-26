@@ -43,16 +43,8 @@ namespace NSRetail
             chkIsFreeItem.Enabled = OfferTypeId.Equals(1006) && NOOfFreeItems != DBNull.Value && Convert.ToInt32(NOOfFreeItems) > 0;
             isCombo = string.Equals(offerTypeCode, "COMBO", StringComparison.OrdinalIgnoreCase);
             rgPriceBasedOn.Enabled = isCombo || OfferTypeId.Equals(1006);
-            lciRequiredQuantity.Visibility = isCombo ? LayoutVisibility.Always : LayoutVisibility.Never;
-            if (isCombo)
-            {
-                layoutControlItem7.Visibility = LayoutVisibility.Never;
-                lcbtnimport.Visibility = LayoutVisibility.Never;
-                labelControl1.Text = "Each product must match the selected MRP and required quantity.";
-                gridColumn30.Visible = false;
-                colRequiredQuantity.VisibleIndex = gridColumn21.VisibleIndex + 1;
-                layoutControlGroup1.Text = "Combo Item Configuration";
-            }
+            ConfigureOfferLayout(isCombo);
+            if (isCombo) dxValidationProvider1.SetValidationRule(txtNoOfPieces, null);
         }
 
         private void btnDelete_ButtonClick(object sender, DevExpress.XtraEditors.Controls.ButtonPressedEventArgs e)
@@ -80,7 +72,7 @@ namespace NSRetail
             gvItems.SetRowCellValue(e.RowHandle, "OFFERITEMMAPID", newItemMapId);
 
             SetSelectedItemGridValues(e.RowHandle);
-            gvItems.SetRowCellValue(e.RowHandle, "NUMBEROFPIECES", txtNoOfPieces.EditValue);
+            gvItems.SetRowCellValue(e.RowHandle, "NUMBEROFPIECES", isCombo ? 0 : txtNoOfPieces.EditValue);
 
             SetOfferGridValues(e.RowHandle);
         }
@@ -108,7 +100,7 @@ namespace NSRetail
             try
             {
                 newItemMapId = new OfferRepository().SaveOfferItem(IsEditMode ? EditOfferItemMapID : 0,
-                    OfferID, GetSelectedItemCodeID(), Utility.UserID, txtNoOfPieces.EditValue, BuildOfferItemConfigJson());
+                    OfferID, GetSelectedItemCodeID(), Utility.UserID, isCombo ? 0 : txtNoOfPieces.EditValue, BuildOfferItemConfigJson());
             }
             catch (OfferValidationException ex)
             {
@@ -119,7 +111,7 @@ namespace NSRetail
             if (IsEditMode)
             {
                 SetSelectedItemGridValues(EditRowHandle);
-                gvItems.SetRowCellValue(EditRowHandle, "NUMBEROFPIECES", txtNoOfPieces.EditValue);
+                gvItems.SetRowCellValue(EditRowHandle, "NUMBEROFPIECES", isCombo ? 0 : txtNoOfPieces.EditValue);
                 SetOfferGridValues(EditRowHandle);
                 gvItems.RefreshRow(EditRowHandle);
 
@@ -190,9 +182,10 @@ namespace NSRetail
 
         private void frmGroupItems_Load(object sender, EventArgs e)
         {
-            cmbItemCode.Properties.DataSource = new ItemCodeRepository().GetItemPriceList();
-            cmbItemCode.Properties.ValueMember = "ITEMPRICEID";
-            cmbItemCode.Properties.DisplayMember = "ITEMCODE";
+            cmbItemCode.Properties.DataSource = isCombo
+                ? new OfferRepository().GetComboItems() : new ItemCodeRepository().GetItemPriceList();
+            cmbItemCode.Properties.ValueMember = isCombo ? "ITEMID" : "ITEMPRICEID";
+            cmbItemCode.Properties.DisplayMember = isCombo ? "SKUCODE" : "ITEMCODE";
             cmbItemCodeView.BestFitColumns();
 
             AccessUtility.SetStatusByAccess(btnAdd, btnImport);
@@ -211,7 +204,7 @@ namespace NSRetail
             if (isCombo)
                 txtRequiredQuantity.EditValue = gvItems.GetFocusedRowCellValue("RequiredQuantity");
             chkIsFreeItem.Checked = !isCombo && ToBoolean(gvItems.GetFocusedRowCellValue("IsFreeItem"));
-            cmbItemCode.EditValue = gvItems.GetFocusedRowCellValue("ITEMPRICEID");
+            cmbItemCode.EditValue = gvItems.GetFocusedRowCellValue(isCombo ? "ITEMID" : "ITEMPRICEID");
             txtNoOfPieces.EditValue = gvItems.GetFocusedRowCellValue("NUMBEROFPIECES");
             rgPriceBasedOn.EditValue = gvItems.GetFocusedRowCellValue("PriceBasedOn");
             txtOfferPrice.EditValue = gvItems.GetFocusedRowCellValue("OfferPrice");
@@ -240,7 +233,13 @@ namespace NSRetail
                 PriceBasedOn = rgPriceBasedOn.EditValue,
                 OfferPrice = txtOfferPrice.EditValue
             });
-            if (isCombo) config["RequiredQuantity"] = requiredQuantity;
+            if (isCombo)
+            {
+                config.Remove("ItemPriceID");
+                config["ItemID"] = JToken.FromObject(cmbItemCode.EditValue);
+                config["Scope"] = "SKU";
+                config["RequiredQuantity"] = requiredQuantity;
+            }
             return config.ToString(Newtonsoft.Json.Formatting.None);
         }
 
@@ -279,7 +278,7 @@ namespace NSRetail
                     return false;
                 }
 
-                if (decimal.TryParse(Convert.ToString(txtOfferPrice.EditValue), out offerPrice) &&
+                if (!isCombo && decimal.TryParse(Convert.ToString(txtOfferPrice.EditValue), out offerPrice) &&
                     mrpValue != null && mrpValue != DBNull.Value &&
                     decimal.TryParse(Convert.ToString(mrpValue), out mrp) &&
                     offerPrice > mrp)
@@ -336,7 +335,9 @@ namespace NSRetail
         private void SetSelectedItemGridValues(int rowHandle)
         {
             gvItems.SetRowCellValue(rowHandle, "ITEMCODEID", GetSelectedItemCodeID());
-            gvItems.SetRowCellValue(rowHandle, "ITEMPRICEID", cmbItemCode.EditValue);
+            gvItems.SetRowCellValue(rowHandle, "ITEMID", GetSelectedItemValue("ITEMID"));
+            gvItems.SetRowCellValue(rowHandle, "SKUCODE", GetSelectedItemValue("SKUCODE"));
+            gvItems.SetRowCellValue(rowHandle, "ITEMPRICEID", isCombo ? DBNull.Value : cmbItemCode.EditValue);
             gvItems.SetRowCellValue(rowHandle, "MRP", GetSelectedItemValue("MRP"));
             gvItems.SetRowCellValue(rowHandle, "ITEMCODE", GetSelectedItemValue("ITEMCODE") ?? cmbItemCode.Text);
             gvItems.SetRowCellValue(rowHandle, "ITEMNAME", GetSelectedItemValue("ITEMNAME"));
@@ -354,7 +355,7 @@ namespace NSRetail
 
         private int GetSelectedItemPriceRowHandle()
         {
-            return cmbItemCodeView.LocateByValue("ITEMPRICEID", cmbItemCode.EditValue);
+            return cmbItemCodeView.LocateByValue(isCombo ? "ITEMID" : "ITEMPRICEID", cmbItemCode.EditValue);
         }
 
         private DataRow GetSelectedItemPriceRow()
@@ -367,10 +368,11 @@ namespace NSRetail
             if (itemPriceTable == null && itemPriceView != null)
                 itemPriceTable = itemPriceView.Table;
 
-            if (itemPriceTable == null || !itemPriceTable.Columns.Contains("ITEMPRICEID")) return null;
+            string key = isCombo ? "ITEMID" : "ITEMPRICEID";
+            if (itemPriceTable == null || !itemPriceTable.Columns.Contains(key)) return null;
 
             return itemPriceTable.AsEnumerable()
-                .FirstOrDefault(x => Convert.ToString(x["ITEMPRICEID"]) == Convert.ToString(cmbItemCode.EditValue));
+                .FirstOrDefault(x => Convert.ToString(x[key]) == Convert.ToString(cmbItemCode.EditValue));
         }
 
         private object GetSelectedItemValue(string columnName)
@@ -391,6 +393,7 @@ namespace NSRetail
 
         private int GetExistingItemRowHandle()
         {
+            if (isCombo) return gvItems.LocateByValue("ITEMID", cmbItemCode.EditValue);
             return chkIsFreeItem.Checked
                 ? gvItems.LocateByValue("ITEMPRICEID", cmbItemCode.EditValue)
                 : gvItems.LocateByValue("ITEMCODEID", GetSelectedItemCodeID());
