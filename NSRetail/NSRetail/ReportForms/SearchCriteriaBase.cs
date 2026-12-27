@@ -157,7 +157,8 @@ namespace NSRetail
             {
                 if (ShowIncludeSetting)
                 {
-                    IncludeSettingsCollection.ForEach(x => parameters[x.ParameterName] = x.Included);
+                    foreach (var setting in IncludeSettingsCollection.Where(x => !string.IsNullOrEmpty(x.ParameterName)))
+                        parameters[setting.ParameterName] = setting.Included;
                 }
 
                 ReportRepository reportRepository = new ReportRepository();
@@ -210,7 +211,7 @@ namespace NSRetail
         public virtual void ActionExecute(string buttonText, DataRow drFocusedRow) { }
 
         protected void SetPeriodicty(LookUpEdit cmb,DateEdit _fromdate, DateEdit _todate, bool includeHourly = false
-            , bool includeFinYearly = false)
+            , bool includeFinYearly = false, bool adjustDateEditors = true)
         {
             fromdate = _fromdate;
             todate = _todate;
@@ -229,7 +230,8 @@ namespace NSRetail
             cmbPeriodicity.Properties.DataSource = dtPeriodicity;
             cmbPeriodicity.Properties.ValueMember = "Periodicity";
             cmbPeriodicity.Properties.DisplayMember = "PeriodicityDescription";
-            cmbPeriodicity.EditValueChanged += cmbPeriodicity_EditValueChanged;
+            if (adjustDateEditors)
+                cmbPeriodicity.EditValueChanged += cmbPeriodicity_EditValueChanged;
             cmbPeriodicity.EditValue = "Daily";
 
             //fromdate.EditValueChanged += date_EditValueChanged;

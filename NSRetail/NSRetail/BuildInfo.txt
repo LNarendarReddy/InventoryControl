@@ -1,4 +1,7 @@
-﻿v4.3.9
+﻿v4.4.0
+-- Stock Register can group results by day, month or calendar year. In F3, clear Item details to show totals per branch and period.
+
+v4.3.9
 -- Combo Offers are configured by SKU in View Items. Set the required quantity and pricing once per SKU.
 -- At POS, eligible EANs and MRPs of the same SKU count together. Liquidation codes and variants with MRP at or below the fixed offer price do not count toward the combo.
 
