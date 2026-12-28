@@ -1,0 +1,707 @@
+[
+  {
+    "id": "item",
+    "title": "Item",
+    "accessKey": "",
+    "children": [
+      {
+        "id": "item.item-summary",
+        "title": "Item Summary",
+        "accessKey": "1EAF4F64-FCF3-4296-8DFC-74428E1B0271",
+        "children": []
+      },
+      {
+        "id": "item.item-ledger",
+        "title": "Item Ledger",
+        "accessKey": "54FADBDC-08D6-495C-BC96-B0E8DE082943",
+        "children": []
+      },
+      {
+        "id": "item.stock-summary",
+        "title": "Stock Summary",
+        "accessKey": "F48BA92E-3B7C-4744-901C-B767DB04E2AF",
+        "children": []
+      }
+    ]
+  },
+  {
+    "id": "stock",
+    "title": "Stock Reports",
+    "accessKey": "ECF39692-2069-49EE-B629-5180248B7A94",
+    "children": [
+      {
+        "id": "stock.stock-reports",
+        "title": "Stock Reports",
+        "accessKey": "070F937D-47E4-4D18-92CE-FB0B09E05C86",
+        "children": [
+          {
+            "id": "stock.stock-reports.stock-summary-by-price",
+            "title": "Stock summary by Price",
+            "accessKey": "A363141E-CB16-473F-A419-EB9A1F6568E2",
+            "children": []
+          },
+          {
+            "id": "stock.stock-reports.current-stock-with-open-sale",
+            "title": "Current stock (with open sale)",
+            "accessKey": "3E3249DF-4A87-45C5-8FAD-8BC507A7F47F",
+            "children": []
+          },
+          {
+            "id": "stock.stock-reports.non-moving-stock",
+            "title": "Non-Moving stock",
+            "accessKey": "16C9400E-5954-4DAE-861C-1F0E79074041",
+            "children": []
+          },
+          {
+            "id": "stock.stock-reports.stock-as-on-date",
+            "title": "Stock As On Date",
+            "accessKey": "2EFD2F5F-045A-4371-9C39-D42724EDB24B",
+            "children": [
+              {
+                "id": "stock.stock-reports.stock-as-on-date.warehouse",
+                "title": "Warehouse",
+                "accessKey": "F6ADE590-D672-4522-B54C-552C349C77F8",
+                "children": []
+              },
+              {
+                "id": "stock.stock-reports.stock-as-on-date.branch",
+                "title": "Branch",
+                "accessKey": "9F9B27A1-A3F8-4EB8-98E7-EE55B40D0A9C",
+                "children": []
+              },
+              {
+                "id": "stock.stock-reports.stock-as-on-date.damage-and-wastage",
+                "title": "Damage & Wastage",
+                "accessKey": "6A2F6A69-E2CE-4B4B-AC21-932C21071635",
+                "children": []
+              }
+            ]
+          },
+          {
+            "id": "stock.stock-reports.stock-register",
+            "title": "Stock Register",
+            "accessKey": "335E6368-F951-45BA-84E5-383173CE3CA2",
+            "children": [
+              {
+                "id": "stock.stock-reports.stock-register.warehouse",
+                "title": "Warehouse",
+                "accessKey": "E312FC38-3E88-4D6D-A8F9-2C5F92AA8BCA",
+                "children": []
+              },
+              {
+                "id": "stock.stock-reports.stock-register.branch",
+                "title": "Branch",
+                "accessKey": "C318D840-86D4-4E3A-AC7E-B5F046E3C1B9",
+                "children": []
+              },
+              {
+                "id": "stock.stock-reports.stock-register.damage-and-wastage",
+                "title": "Damage & Wastage",
+                "accessKey": "56BB5AE0-038A-4668-8172-9E61DC20522E",
+                "children": []
+              }
+            ]
+          },
+          {
+            "id": "stock.stock-reports.zero-stock",
+            "title": "Zero Stock",
+            "accessKey": "D8D70589-B1D1-40DB-AF85-351C4A576774",
+            "children": []
+          },
+          {
+            "id": "stock.stock-reports.left-over-prices",
+            "title": "Left over prices",
+            "accessKey": "17EBA4EE-96C4-4C8E-84F9-11D1EE9ADB73",
+            "children": []
+          }
+        ]
+      },
+      {
+        "id": "stock.transaction-reports",
+        "title": "Transaction Reports",
+        "accessKey": "24EFE702-B7A6-4723-83C6-509B50D3031E",
+        "children": [
+          {
+            "id": "stock.transaction-reports.purchases",
+            "title": "Purchases",
+            "accessKey": "47074E29-6645-49B1-894D-C7F3D17912AA",
+            "children": []
+          },
+          {
+            "id": "stock.transaction-reports.dispatches",
+            "title": "Dispatches",
+            "accessKey": "0A4AA7FA-890B-4887-BE24-01C864AD92E8",
+            "children": []
+          },
+          {
+            "id": "stock.transaction-reports.store-stock-inward",
+            "title": "Store Stock Inward",
+            "accessKey": "E7913EE7-7518-47EC-97E2-AF5F51303901",
+            "children": []
+          },
+          {
+            "id": "stock.transaction-reports.sales",
+            "title": "Sales",
+            "accessKey": "209ADE22-1126-4169-8733-4EF32533EC41",
+            "children": []
+          },
+          {
+            "id": "stock.transaction-reports.customer-refunds",
+            "title": "Customer Refunds",
+            "accessKey": "4CD45D75-C4DA-4A84-B533-4383D60D4097",
+            "children": []
+          },
+          {
+            "id": "stock.transaction-reports.branch-refunds",
+            "title": "Branch Refunds",
+            "accessKey": "0E1F8A05-8676-48D6-8B4A-132D2DDAE578",
+            "children": []
+          },
+          {
+            "id": "stock.transaction-reports.wh-branch-refunds-receipts",
+            "title": "WH Branch Refunds Receipts",
+            "accessKey": "C9F5D2E8-7A41-4F3B-B86E-9D1A2E7C5F14",
+            "children": []
+          },
+          {
+            "id": "stock.transaction-reports.supplier-refunds",
+            "title": "Supplier Refunds",
+            "accessKey": "DF7845F3-FE41-41B7-A302-C63C5E4AF514",
+            "children": []
+          },
+          {
+            "id": "stock.transaction-reports.day-sale-by-payment-method",
+            "title": "Day sale by Payment Method",
+            "accessKey": "BDD489E4-BDE8-4C20-B5BC-E483A944879B",
+            "children": []
+          },
+          {
+            "id": "stock.transaction-reports.stock-adjustment-report",
+            "title": "Stock Adjustment Report",
+            "accessKey": "E77D80D7-9A10-4B3B-AFF5-BD81A4081118",
+            "children": []
+          }
+        ]
+      },
+      {
+        "id": "stock.bulk-processing-reports",
+        "title": "Bulk Processing Reports",
+        "accessKey": "3E5CB3D5-B334-4D24-B897-C97B4EFF8AA6",
+        "children": [
+          {
+            "id": "stock.bulk-processing-reports.bulk-processing",
+            "title": "Bulk Processing",
+            "accessKey": "884FDED9-ED29-49ED-84D1-A68EF1EAC794",
+            "children": []
+          },
+          {
+            "id": "stock.bulk-processing-reports.processing-slippages",
+            "title": "Processing slippages",
+            "accessKey": "B10365BB-7DF0-42C0-A921-2C00C7406EF6",
+            "children": []
+          },
+          {
+            "id": "stock.bulk-processing-reports.processing-indent",
+            "title": "Processing Indent",
+            "accessKey": "C13DCD05-3CDA-44F9-ACE5-15C299CB5AD7",
+            "children": []
+          },
+          {
+            "id": "stock.bulk-processing-reports.processing-indent-by-dispatch",
+            "title": "Processing Indent by Dispatch",
+            "accessKey": "C13DCD05-3CDA-44F9-ACE5-15C299CB5AD7",
+            "children": []
+          }
+        ]
+      },
+      {
+        "id": "stock.stock-counting-reports",
+        "title": "Stock Counting Reports",
+        "accessKey": "FD85BDF9-79BB-4357-8695-0A5372625842",
+        "children": [
+          {
+            "id": "stock.stock-counting-reports.sheets",
+            "title": "Sheets",
+            "accessKey": "D37864CF-D2DB-446B-8852-159D9AC12BCF",
+            "children": []
+          },
+          {
+            "id": "stock.stock-counting-reports.counting-approvals",
+            "title": "Counting Approvals",
+            "accessKey": "FEB85EBD-E9FF-4A88-AE74-20C2C403CE3D",
+            "children": []
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "warehouse",
+    "title": "Warehouse Reports",
+    "accessKey": "D41DA60A-B7EA-4B63-85FA-D6712473EC92",
+    "children": [
+      {
+        "id": "warehouse.audit-reports",
+        "title": "Audit Reports",
+        "accessKey": "4DF4990B-D9C0-4064-8D6D-0BED4B28DD83",
+        "children": [
+          {
+            "id": "warehouse.audit-reports.item-sale-price",
+            "title": "Item Sale Price",
+            "accessKey": "F175740E-D7CE-4294-808B-54A32A475EEB",
+            "children": []
+          },
+          {
+            "id": "warehouse.audit-reports.item-cost-price",
+            "title": "Item Cost Price",
+            "accessKey": "23AC4A6A-CD23-4597-8C32-812A3D757396",
+            "children": []
+          },
+          {
+            "id": "warehouse.audit-reports.deleted-item-codes",
+            "title": "Deleted Item codes",
+            "accessKey": "602C0AD1-DB66-415F-812B-F8739F162312",
+            "children": []
+          },
+          {
+            "id": "warehouse.audit-reports.deleted-item-prices",
+            "title": "Deleted Item prices",
+            "accessKey": "602C0AD1-DB66-415F-812B-F8739F162312",
+            "children": []
+          },
+          {
+            "id": "warehouse.audit-reports.average-cost-price",
+            "title": "Average Cost price",
+            "accessKey": "B69439E2-818F-41DE-AE2F-55A8F3A7007B",
+            "children": []
+          },
+          {
+            "id": "warehouse.audit-reports.stale-item-prices",
+            "title": "Stale Item prices",
+            "accessKey": "79B48F4B-1E77-4DFA-A133-F001C6A28386",
+            "children": []
+          },
+          {
+            "id": "warehouse.audit-reports.login-history",
+            "title": "Login history",
+            "accessKey": "",
+            "children": []
+          },
+          {
+            "id": "warehouse.audit-reports.backup-status",
+            "title": "Backup Status",
+            "accessKey": "914D8BBA-0CDB-4445-B31F-0D178F0F4579",
+            "children": []
+          }
+        ]
+      },
+      {
+        "id": "warehouse.offer-reports",
+        "title": "Offer Reports",
+        "accessKey": "D4B8F2A1-6C93-47E5-B1D7-9A3F5C8E2B64",
+        "children": [
+          {
+            "id": "warehouse.offer-reports.offer-threshold",
+            "title": "Offer threshold",
+            "accessKey": "CA340805-E65A-4FCA-8BF7-6A75630703E1",
+            "children": []
+          },
+          {
+            "id": "warehouse.offer-reports.offer-status",
+            "title": "Offer status",
+            "accessKey": "D876AE08-B34A-4BE4-972D-2EFA6044FEFC",
+            "children": []
+          },
+          {
+            "id": "warehouse.offer-reports.deals-tracking",
+            "title": "Deals tracking",
+            "accessKey": "1A7E37C7-CF07-4F36-98F9-3639A8EE9E5C",
+            "children": []
+          }
+        ]
+      },
+      {
+        "id": "warehouse.difference-reports",
+        "title": "Difference Reports",
+        "accessKey": "671AB139-0564-4D24-B5B3-F5D859EBEDEC",
+        "children": [
+          {
+            "id": "warehouse.difference-reports.indent-vs-dispatch",
+            "title": "Indent vs Dispatch",
+            "accessKey": "AC133FF5-DDDD-425C-B214-D26AF5E4BF6D",
+            "children": []
+          },
+          {
+            "id": "warehouse.difference-reports.indent-vs-dispatch-sufficieny-today",
+            "title": "Indent vs Dispatch Sufficieny (today)",
+            "accessKey": "AC133FF5-DDDD-425C-B214-D26AF5E4BF6D",
+            "children": []
+          },
+          {
+            "id": "warehouse.difference-reports.supplier-indent-vs-stock-entry",
+            "title": "Supplier Indent vs Stock Entry",
+            "accessKey": "DB175F48-D6E1-4A87-B38B-0C8228FE3C94",
+            "children": []
+          }
+        ]
+      },
+      {
+        "id": "warehouse.profitability-reports",
+        "title": "Profitability Reports",
+        "accessKey": "25939730-C13A-4939-B49F-0AAABCBBE467",
+        "children": [
+          {
+            "id": "warehouse.profitability-reports.periodicity",
+            "title": "Periodicity",
+            "accessKey": "A4E43E52-34D0-44E8-9FCC-87E72362FB98",
+            "children": []
+          },
+          {
+            "id": "warehouse.profitability-reports.item-margin",
+            "title": "Item Margin",
+            "accessKey": "4113BB0C-15C1-463B-938E-4DFA9D12A41C",
+            "children": []
+          },
+          {
+            "id": "warehouse.profitability-reports.purchases-vs-sales",
+            "title": "Purchases vs Sales",
+            "accessKey": "019FFF15-A38E-411F-8A8A-5CBAB422856A",
+            "children": []
+          },
+          {
+            "id": "warehouse.profitability-reports.dispatches-vs-sales",
+            "title": "Dispatches vs Sales",
+            "accessKey": "4940D2A8-3DED-4285-A90E-7D4E7ADD1243",
+            "children": []
+          }
+        ]
+      },
+      {
+        "id": "warehouse.stock-and-sales",
+        "title": "Stock and Sales",
+        "accessKey": "D436829B-9B91-46F7-99D7-48CBD753D832",
+        "children": []
+      },
+      {
+        "id": "warehouse.tax-reports",
+        "title": "Tax Reports",
+        "accessKey": "DAD95EAE-153C-446C-8929-8D9F889DD866",
+        "children": [
+          {
+            "id": "warehouse.tax-reports.tax-break-up-day-wise",
+            "title": "Tax break-up day wise",
+            "accessKey": "AC4338A1-7967-4042-8848-C915F7FF99DD",
+            "children": []
+          },
+          {
+            "id": "warehouse.tax-reports.tax-wise-sales",
+            "title": "Tax Wise sales",
+            "accessKey": "D2658E11-DB33-42CE-89D1-1DA6AE616E3C",
+            "children": []
+          },
+          {
+            "id": "warehouse.tax-reports.tax-wise-returns",
+            "title": "Tax Wise Returns",
+            "accessKey": "A39E96F4-F704-4587-B042-E83AC1B57290",
+            "children": []
+          },
+          {
+            "id": "warehouse.tax-reports.tax-break-up-payment-mode-wise",
+            "title": "Tax break-up payment mode wise",
+            "accessKey": "36D2C1F5-8890-47F0-B2EE-4AD94F2ECFA3",
+            "children": []
+          },
+          {
+            "id": "warehouse.tax-reports.hsn-wise-sales",
+            "title": "HSN Wise sales",
+            "accessKey": "C4DE504D-91F7-4D2C-B98B-88C522A9E197",
+            "children": []
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "supplier",
+    "title": "Supplier Reports",
+    "accessKey": "9355C901-8779-483D-BFE6-6CD1005AE7FF",
+    "children": [
+      {
+        "id": "supplier.supplier-wise-reports-not-accurate",
+        "title": "Supplier Wise Reports(Not Accurate)",
+        "accessKey": "70686424-1D18-41EE-8426-3168074B098D",
+        "children": [
+          {
+            "id": "supplier.supplier-wise-reports-not-accurate.purchases",
+            "title": "Purchases",
+            "accessKey": "C66FADA5-BD21-477C-A58D-5EB9FDCBA463",
+            "children": []
+          },
+          {
+            "id": "supplier.supplier-wise-reports-not-accurate.sales",
+            "title": "sales",
+            "accessKey": "78BB09BD-CA0D-4580-B6B5-489DBCC26389",
+            "children": []
+          },
+          {
+            "id": "supplier.supplier-wise-reports-not-accurate.dispatches",
+            "title": "Dispatches",
+            "accessKey": "00B713D0-9B65-453C-ACFF-A1371DFCF07E",
+            "children": []
+          },
+          {
+            "id": "supplier.supplier-wise-reports-not-accurate.branch-refunds",
+            "title": "Branch Refunds",
+            "accessKey": "E0605413-A0F0-4234-8D79-16564497EF4A",
+            "children": []
+          },
+          {
+            "id": "supplier.supplier-wise-reports-not-accurate.customer-refunds",
+            "title": "Customer Refunds",
+            "accessKey": "3416A690-1410-4C68-9EAB-E74212B91E62",
+            "children": []
+          },
+          {
+            "id": "supplier.supplier-wise-reports-not-accurate.item-margin",
+            "title": "Item Margin",
+            "accessKey": "D59950BA-B3CD-409B-B558-706EA7875A55",
+            "children": []
+          },
+          {
+            "id": "supplier.supplier-wise-reports-not-accurate.stock-summary",
+            "title": "Stock Summary",
+            "accessKey": "3DDB8D32-2168-4CA5-B31B-4F03B45D503F",
+            "children": []
+          }
+        ]
+      },
+      {
+        "id": "supplier.supplier-reports",
+        "title": "Supplier Reports",
+        "accessKey": "DB8EBF98-6672-4B9D-9ECC-B9A94B2BFC69",
+        "children": [
+          {
+            "id": "supplier.supplier-reports.items",
+            "title": "Items",
+            "accessKey": "06AD8BBA-C34F-4739-9B19-C8AA55F89624",
+            "children": []
+          },
+          {
+            "id": "supplier.supplier-reports.invoice-list",
+            "title": "Invoice List",
+            "accessKey": "F01FA427-4A85-4600-B27A-5A31278D8FA5",
+            "children": []
+          },
+          {
+            "id": "supplier.supplier-reports.indent",
+            "title": "Indent",
+            "accessKey": "7A2064BB-F6AE-4E4C-8DE2-2EC267F71134",
+            "children": []
+          },
+          {
+            "id": "supplier.supplier-reports.indent-by-mbq",
+            "title": "Indent by MBQ",
+            "accessKey": "7A2064BB-F6AE-4E4C-8DE2-2EC267F71134",
+            "children": []
+          },
+          {
+            "id": "supplier.supplier-reports.indent-list",
+            "title": "Indent List",
+            "accessKey": "8A514101-90D5-4240-940C-AA49D85A5BDC",
+            "children": []
+          },
+          {
+            "id": "supplier.supplier-reports.pick-list",
+            "title": "Pick List",
+            "accessKey": "F8016530-A9E2-4EFA-8643-596D44A25E41",
+            "children": []
+          },
+          {
+            "id": "supplier.supplier-reports.picklist-items",
+            "title": "PickList Items",
+            "accessKey": "9EBCE36E-0BF1-498D-96DA-FAD1C01B3606",
+            "children": []
+          },
+          {
+            "id": "supplier.supplier-reports.debit-notes",
+            "title": "Debit Notes",
+            "accessKey": "65627E0A-E8A2-4D6B-9FB4-6CBFD9EDC296",
+            "children": []
+          },
+          {
+            "id": "supplier.supplier-reports.credit-notes",
+            "title": "Credit Notes",
+            "accessKey": "C4A9F2B7-8D6E-4E3A-9B51-2F7C6D8A0E94",
+            "children": []
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "branch",
+    "title": "Branch Reports",
+    "accessKey": "96E4398D-2B12-4A58-A93E-DD06B9126D97",
+    "children": [
+      {
+        "id": "branch.branch-reports",
+        "title": "Branch Reports",
+        "accessKey": "13CDACA3-DD86-4DC3-A22A-0FA1381D0CA2",
+        "children": [
+          {
+            "id": "branch.branch-reports.branch-indent-2m",
+            "title": "Branch Indent (2M)",
+            "accessKey": "16EAA8C7-7C36-4296-A386-F5270AA2992B",
+            "children": []
+          },
+          {
+            "id": "branch.branch-reports.branch-indent-6m",
+            "title": "Branch Indent (6M)",
+            "accessKey": "20F8D1C7-EA5A-40E8-833B-EE18D5E23321",
+            "children": []
+          },
+          {
+            "id": "branch.branch-reports.branch-indent-6m-plus-60pct-capped",
+            "title": "Branch Indent (6M + 60% capped)",
+            "accessKey": "20F8D1C7-EA5A-40E8-833B-EE18D5E23321",
+            "children": []
+          },
+          {
+            "id": "branch.branch-reports.branch-indent-list",
+            "title": "Branch Indent List",
+            "accessKey": "CB3F9A60-9E1B-4FF8-BFF9-FD8DDD368AD7",
+            "children": []
+          },
+          {
+            "id": "branch.branch-reports.dispatch-list",
+            "title": "Dispatch List",
+            "accessKey": "3F7D220A-A33D-4488-804D-8B7252BD9840",
+            "children": []
+          },
+          {
+            "id": "branch.branch-reports.dispatch-dc-list",
+            "title": "Dispatch DC List",
+            "accessKey": "C345745A-14F3-45CC-887C-83F1BCB9FBCA",
+            "children": []
+          },
+          {
+            "id": "branch.branch-reports.branch-refund-sheets",
+            "title": "Branch Refund sheets",
+            "accessKey": "E9379B7D-94A5-452F-AB66-26BFC0EC1A86",
+            "children": []
+          },
+          {
+            "id": "branch.branch-reports.dispatch-differences",
+            "title": "Dispatch Differences",
+            "accessKey": "691353C7-AB84-4B5E-B771-48514728780F",
+            "children": []
+          },
+          {
+            "id": "branch.branch-reports.expenses",
+            "title": "Expenses",
+            "accessKey": "2CA0BFD7-6A3D-4E7C-9A1E-1ADCCEB827F0",
+            "children": []
+          },
+          {
+            "id": "branch.branch-reports.liquidation",
+            "title": "Liquidation",
+            "accessKey": "0A2C10E9-6796-423A-969D-4BBEAC172B1D",
+            "children": []
+          }
+        ]
+      },
+      {
+        "id": "branch.pos-reports",
+        "title": "POS Reports",
+        "accessKey": "B5304348-4CB3-45A7-BA77-EB6597A080EE",
+        "children": [
+          {
+            "id": "branch.pos-reports.day-closure-list",
+            "title": "Day closure List",
+            "accessKey": "32E47050-3D12-4E84-92D7-DB8CAFF0E734",
+            "children": []
+          },
+          {
+            "id": "branch.pos-reports.customer-refunds-by-bill-no",
+            "title": "Customer Refunds By Bill #",
+            "accessKey": "24CFD73A-1E90-40B6-8858-9B54D8B0DAA1",
+            "children": []
+          },
+          {
+            "id": "branch.pos-reports.bills-by-amount",
+            "title": "Bills by Amount",
+            "accessKey": "3FAFD637-7559-407F-A795-ABFD217A1959",
+            "children": []
+          },
+          {
+            "id": "branch.pos-reports.counter-payment-gateway-mappings",
+            "title": "Counter Payment Gateway Mappings",
+            "accessKey": "17EB7621-53C3-468A-A380-FF023B09EBB1",
+            "children": []
+          },
+          {
+            "id": "branch.pos-reports.customer-details",
+            "title": "Customer Details",
+            "accessKey": "744A7572-FB6D-4CEF-A06B-234D1966F248",
+            "children": []
+          },
+          {
+            "id": "branch.pos-reports.credit-bill-payments",
+            "title": "Credit Bill Payments",
+            "accessKey": "A4FD9F89-D28A-41DF-8DD9-83CB6C0C55B3",
+            "children": []
+          },
+          {
+            "id": "branch.pos-reports.installed-versions",
+            "title": "Installed versions",
+            "accessKey": "E1D65F8D-E918-41BF-A6BB-3D7BDAF3C1B8",
+            "children": []
+          },
+          {
+            "id": "branch.pos-reports.hdd-sno-history",
+            "title": "HDD SNo history",
+            "accessKey": "54C8D668-1B98-43AD-BFA0-B828357A4101",
+            "children": []
+          },
+          {
+            "id": "branch.pos-reports.branch-day-closures-totals",
+            "title": "Branch Day closures (totals)",
+            "accessKey": "F6E6C967-9FF0-44A8-9029-E73E6D6576AB",
+            "children": []
+          },
+          {
+            "id": "branch.pos-reports.bill-sequence-summary",
+            "title": "Bill Sequence summary",
+            "accessKey": "1B2D8244-610B-4B8F-9A44-8E4C0F535D9C",
+            "children": []
+          }
+        ]
+      },
+      {
+        "id": "branch.void-data-analysis",
+        "title": "Void Data Analysis",
+        "accessKey": "F29F47AA-857C-4725-A2B7-BABBF90187FA",
+        "children": [
+          {
+            "id": "branch.void-data-analysis.bills",
+            "title": "Bills",
+            "accessKey": "8E9023EE-4FD7-4A88-B784-D2A6985512A3",
+            "children": []
+          },
+          {
+            "id": "branch.void-data-analysis.items",
+            "title": "Items",
+            "accessKey": "D2288844-91ED-4E60-9AA6-E4B75562C513",
+            "children": []
+          },
+          {
+            "id": "branch.void-data-analysis.items-old",
+            "title": "Items_Old",
+            "accessKey": "FB32CA0D-4159-4141-92D8-13C7C8023889",
+            "children": []
+          }
+        ]
+      }
+    ]
+  }
+]

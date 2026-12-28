@@ -44,3 +44,13 @@ Use the SQL Server machine, a Windows sysadmin connection in SSMS and SQLCMD Mod
 The first ProdLog, ProdLogStatus or ProdLogCleanup invocation automatically creates UploadHistory under ProdLogSource (normally D:\DailyBackups\Logs\UploadHistory). Preserve this subfolder when refreshing the server. Existing installations with D:\Upload\UploadHistory continue to use it and need Agent Modify on that subfolder. If both directories exist the uploader stops to avoid splitting receipts and locks. Keep a single authoritative copy. Recreating an empty directory cannot recover lost upload receipts or SQL backup history.
 
 Use status scripts after each start. Step 0 contains the job result and run_status 4 is captured output. A successful upload job can mean the queue was empty. Verify the first actual Dropbox transfer and check the local receipt. If cleanup is blocked, resolve pending uploads and allow the next successful night to run. Do not invoke ProdLogCleanup manually. To suspend pruning while troubleshooting, disable the nightly cleanup path only after arranging continued verified full backups. Keep regular log backups running while the database remains in FULL recovery.
+
+## Dashboard data job
+
+Fills the dashboard of the web application every day at 05:00, after the average cost, maintenance and backup jobs. Setup-NSRetail does not install it.
+
+1. Run the dashboard section at the end of Database\Scripts\NSRetail_WH.sql on NSRetail, or the supplied 20261228_Dashboard.sql. It adds four tables and five procedures.
+2. Run DashboardData-01-Install.sql, then DashboardData-02-RunNow.sql outside business hours. The first run stores every day from 1 April of the financial year. It took about 5 minutes on the local copy.
+3. Check DashboardData-03-Status.sql.
+
+Later runs store the previous and current month again till yesterday, because the average cost job recalculates those months. To store other dates again, run EXEC dbo.USP_P_DASHBOARDDATA @FromDate = 'yyyymmdd', @ToDate = 'yyyymmdd'.

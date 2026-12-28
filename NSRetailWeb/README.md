@@ -1,0 +1,80 @@
+# NSRetail Web
+
+The web version of the NSRetail Windows application. Reports come first. The other modules will be added to the same application.
+
+## Structure
+
+| Folder | What it holds |
+|---|---|
+| `api/NSRetail.Web.Api/Core` | Sign-in, access rights, database, shared lists. Used by every module. |
+| `api/NSRetail.Web.Api/Modules/<Module>` | One folder for each module, such as `Reports`. |
+| `web/src/app` | Sign-in page, header, status bar, theme, build info. Shown on every page. |
+| `web/src/components` | Shared controls. |
+| `web/src/modules/<module>` | The screens of one module, such as `reports`. |
+
+The API calls the existing stored procedures. The browser never sees the connection string, and the API checks access and branches on every request.
+
+## Run on a development computer
+
+Needs the .NET 8 SDK and Node 20.19 or later. The start script also finds the Node copy that comes with Visual Studio 2022.
+
+1. Copy `api/NSRetail.Web.Api/appsettings.Local.example.json` to `appsettings.Local.json` in the same folder and fill it in. Git ignores this file. Never commit it.
+2. Run `powershell -ExecutionPolicy Bypass -File start.ps1` in this folder.
+3. Open http://127.0.0.1:5173 and sign in with a Warehouse user. Press Ctrl+C in the window to stop.
+
+## Dashboard
+
+The first page after sign-in, for users who can open the Purchases, Store Stock Inward and Sales reports. Other users start on Reports.
+
+- The job `NSRetail - Dashboard Data` (05:00 daily) stores the figures till yesterday. "Data till" is the last date stored. Install steps are in `Database/Scripts/Jobs/NSRetail/README.md`.
+- Only "Today's running sales" reads the live bill tables. It shows all bills closed today, before and after day closure.
+- Cost values are without tax, as in the Stock Register. Sale values are with tax, as in the Sales report. Customer returns are not deducted.
+- Wastage (category 18) and locations 91, 92, 97, 100 and 103 are left out, as in the default selection of the reports. The warehouse counts in the company totals and is not one of the 67 branches.
+- Average cost for an older month stays as it was when last stored. Each run stores the previous and current month again.
+- Every section can be expanded to fill the page under the header and dates (`expand.tsx`). A new section needs an `id` on its `Card`.
+- It always reads the main database, whichever financial year is selected.
+- Branches, days and categories open the Sales report. A row in "Stock received and sales by branch" opens the Stock Register, which can take over 30 seconds for a month.
+
+## Add a report
+
+1. Add a class in `Modules/Reports/Definitions`, based on `Report`. List its filters, F3 options and column titles, and call its stored procedure. Use `Sales.cs` as the example, and the id of its entry in `ReportMenu.json`. Base a transaction report on `TransactionReport`, as `Purchases.cs` does. For a list such as suppliers or a report mode, use the filter kind `Choice` (one entry) or `Choices` (any number) and return its entries from `OptionsAsync`.
+2. Compare its totals with the stored procedure, following the quick check in `AGENTS.md`.
+
+The screen, totals, layout, grouping and Excel export need no new code.
+
+## Add a module
+
+1. API: add `Modules/<Module>` with a class that implements `IWebModule`, and list it in `Program.cs`.
+2. Web: add `src/modules/<id>` and list it in `src/app/modules.ts`. Its tab in the header then opens.
+
+For each release, update the version in `web/package.json`, and the date and notes in `web/src/app/build-info.ts`.
+
+## Status on 28-12-2026
+
+Working: the dashboard, Stock As On Date and Stock Register (Warehouse, Branch, Damage & Wastage) and all ten Transaction Reports. The other reports are in the menu and point to the Windows app.
+
+Compared with the stored procedures on the local database, not with the Windows screens:
+
+| Report | Compared |
+|---|---|
+| Sales | Malkipuram, 22 to 24 Dec 2026. Default options, each F3 option alone, and Hourly, Monthly and Fin. Yearly. |
+| Stock As On Date | 24 Dec 2026. Malkipuram with each F3 option alone. Warehouse and Damage & Wastage with latest and average cost. |
+| Dashboard | Stored figures against the reports. Malkipuram, 24 to 27 Dec 2026: sales, stock inward, dispatch and sales at average cost, bill count of 24 Dec. Whole company: purchases of the same days, sales by category on 26 Dec. Sales at latest cost: Malkipuram, 24 Dec, against a separate query. Today's running sales: its query run for 27 Dec gave the stored sales plus the bills awaiting closure. |
+| Stock Register | Malkipuram, 22 to 24 Dec 2026, daily and monthly. Each F3 option alone and Warehouse on 24 Dec. |
+| Purchases | Warehouse, 24 to 26 Dec 2026. Total at average cost matches the Stock Register. One item and one supplier alone. |
+| Dispatches | Malkipuram, 24 to 26 Dec 2026, IN and OUT. IN matches the Stock Register. |
+| Store Stock Inward, Customer Refunds, Branch Refunds | Malkipuram, 24 to 26 Dec 2026. Quantities match the Stock Register. |
+| WH Branch Refunds Receipts | Malkipuram as source, 24 to 26 Dec 2026. |
+| Supplier Refunds | Damage & Wastage, 24 to 26 Dec 2026. Write-offs, 20 to 22 Dec. Matches the Stock Register. |
+| Stock Adjustment Report | Locations 45, 46, 47, 49 and 100, 24 to 26 Dec 2026. Matches the Stock Register for 45 and 100. One item code alone. |
+| Day sale by Payment Method | Malkipuram, 24 to 26 Dec 2026. |
+
+Except Sales, the transaction reports were compared with default options, each F3 option alone and all options together, and in every period they offer.
+
+Not compared yet: Running sales, Running refunds (the local copy has no bills for today), Calendar Year sales, Stock Register for Damage & Wastage, other financial years.
+
+Before going live:
+
+- Choose the server, HTTPS and how the application is published.
+- Move to .NET 10. The project uses .NET 8 because that is what is installed here, and its support ended on 10-11-2026.
+- Decide whether some users should see only their own branch. Today every Warehouse user can select all branches, as in the Windows app.
