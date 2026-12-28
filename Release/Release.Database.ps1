@@ -14,6 +14,24 @@ function Install-Patch($file, $catalog) {
     & sqlcmd -S '(localdb)\MSSQLLocalDB' -E -C -b -d $catalog -i $test
     if ($LASTEXITCODE) { throw "Upgrade failed for $file" }
 }
+function Copy-PosInstallerTemplate {
+    $dataFile = "$posSource\NSRetailPOS.mdf"
+    $logFile = "$posSource\NSRetailPOS_log.ldf"
+    $escapedPath = $dataFile.Replace("'", "''")
+    $attached = Invoke-LocalSql master "SELECT DB_NAME(database_id) FROM sys.master_files WHERE file_id=1 AND physical_name=N'$escapedPath'"
+    if (!$attached) {
+        Copy-Item -LiteralPath $dataFile,$logFile -Destination $bin
+        return
+    }
+
+    # Snapshot the attached template so its data and log are packaged together.
+    $backup = "$stage\original.bak"
+    $catalog = 'Release_' + [guid]::NewGuid().ToString('N')
+    $sourceCatalog = $attached.Replace(']', ']]')
+    Invoke-LocalSql master "BACKUP DATABASE [$sourceCatalog] TO DISK=N'$backup' WITH COPY_ONLY"
+    Invoke-LocalSql master "RESTORE DATABASE [$catalog] FROM DISK=N'$backup' WITH MOVE 'NSRetailPOS' TO N'$bin\NSRetailPOS.mdf', MOVE 'NSRetailPOS_log' TO N'$bin\NSRetailPOS_log.ldf'"
+    Invoke-LocalSql master "EXEC sp_detach_db @dbname=N'$catalog'"
+}
 function New-PosDatabase {
     $catalog = 'Release_' + [guid]::NewGuid().ToString('N')
     $backup = "$stage\original.bak"

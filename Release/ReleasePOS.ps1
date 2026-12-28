@@ -14,17 +14,34 @@ $setup = "$root\Setup\NSRetailPOS\NSRetail_POS.iss"
 $installer = 'NSRetailPOSInstaller.exe'
 $releasedSql = "$PSScriptRoot\Prod_DB_Files\POS_update.sql"
 $currentApp = Read-Field (Read-Text $utility) 'AppVersion = "([\d.]+)"'
-$label = Get-InstallerLabel
-$DBVersion = Read-Field $label '\|\|\s*([\d.]+)\s*\('
+$label = Read-Field (Read-Text $setup) '(?m)^#define MyAppVersion "([^"]+)"'
 $interactive = !$Mode -and !$DryRun
 if (!$Mode) {
     if ($DryRun) { $Mode = 'Installer' } else {
-        Write-Host "POS app $currentApp | database $DBVersion"
-        $choice = Read-Host '1 UI | 2 DB | 3 Both | 4 Installer only | Enter to cancel'
+        Write-Host "POS $label"
+        $choice = Read-Host '1 UI | 2 DB | 3 Both | 4 Build and upload installer | Enter to cancel'
         if ($choice -notmatch '^[1-4]$') { return }
         $Mode = @('UI','DB','Both','Installer')[[int]$choice-1]
     }
 }
+if ($Mode -eq 'Installer') {
+    if ($Patch -or $AdditionalFiles -or $SkipInstaller) { throw 'Installer mode only accepts -DryRun or -Publish' }
+    $uploads = [ordered]@{ $installer = "output\$installer" }
+    Write-Host "$product Installer | $label"
+    if ($DryRun) {
+        Write-Host "Dropbox destination: $dropRoot/$installer"
+        return
+    }
+    if ($interactive) { $Publish = $true }
+    Start-Staging
+    Build-Application -Solution "$root\NSRetailPOS\NSRetailPOS\NSRetailPOS.sln"
+    Copy-PosInstallerTemplate
+    Build-Installer -UsePreparedVersion
+    Complete-Release
+    return
+}
+$label = Get-InstallerLabel
+$DBVersion = Read-Field $label '\|\|\s*([\d.]+)\s*\('
 $includeUi = $Mode -in 'UI','Both'
 $includeDb = $Mode -in 'DB','Both'
 $uploads = [ordered]@{}
@@ -50,8 +67,7 @@ if ($includeDb) {
 } else {
     if ($Patch) { throw 'Database changes require DB or Both' }
 }
-if ($Mode -eq 'Installer' -and $SkipInstaller) { throw 'Installer requires a full build' }
-if ($interactive -and $Mode -ne 'Installer') { $SkipInstaller = (Read-Host 'Include fresh installer? [Y/n]') -eq 'n' }
+if ($interactive) { $SkipInstaller = (Read-Host 'Include fresh installer? [Y/n]') -eq 'n' }
 if (!$SkipInstaller) { $uploads[$installer] = "output\$installer" }
 if (!(Confirm-Plan)) { return }
 Start-Staging

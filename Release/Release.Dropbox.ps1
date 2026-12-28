@@ -1,6 +1,6 @@
 # Use the installed project's existing Dropbox client configuration, never persist tokens.
 function Connect-ReleaseDropbox {
-    $lib = "$posSource\bin\Release"
+    $lib = if ($product -eq 'NSRetailPOS' -and $Mode -eq 'Installer') { $bin } else { "$posSource\bin\Release" }
     [void][Reflection.Assembly]::LoadFrom("$lib\NSRetailPOS.exe")
     [void][Reflection.Assembly]::LoadFrom("$lib\Dropbox.Api.dll")
     $config = Read-Text "$posSource\DropboxRepository.cs"

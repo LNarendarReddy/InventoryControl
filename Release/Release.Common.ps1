@@ -56,29 +56,33 @@ function Register-Change($destination, $sourceFile) {
         Copy-Item -LiteralPath $destination -Destination "$stage\backup\$(Split-Path $destination -Leaf)"
     }
 }
-function Build-Application {
+function Build-Application([string]$Solution) {
     $msbuild = & "$pf\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products '*' -requires Microsoft.Component.MSBuild -find 'MSBuild\**\Bin\MSBuild.exe' | Select-Object -First 1
     if (!$msbuild) { throw 'MSBuild not found' }
     Write-Host "Compiling $product in Release configuration"
-    & $msbuild "$source\$product.csproj" /t:Rebuild /nologo /v:quiet /p:Configuration=Release /p:Platform=AnyCPU /p:PostBuildEvent= "/p:OutDir=$bin" "/p:RetailProduct=$product" "/p:CustomAfterMicrosoftCommonTargets=$PSScriptRoot\Release.targets" *> "$stage\msbuild.log"
+    $project = if ($Solution) { $Solution } else { "$source\$product.csproj" }
+    $platform = if ($Solution) { 'Any CPU' } else { 'AnyCPU' }
+    & $msbuild $project /t:Rebuild /nologo /v:quiet /p:Configuration=Release "/p:Platform=$platform" /p:PostBuildEvent= "/p:OutDir=$bin" "/p:RetailProduct=$product" "/p:CustomAfterMicrosoftCommonTargets=$PSScriptRoot\Release.targets" *> "$stage\msbuild.log"
     if ($LASTEXITCODE -or !(Test-Path "$bin\$product.exe")) {
         Get-Content "$stage\msbuild.log" -Tail 10 | Out-Host
         throw "Build failed. See $stage\msbuild.log"
     }
-    if ($product -eq 'NSRetailPOS' -and (Read-Text "$bin\$product.exe.config") -notmatch 'SQLEXPRESS') {
+    if (!$Solution -and $product -eq 'NSRetailPOS' -and (Read-Text "$bin\$product.exe.config") -notmatch 'SQLEXPRESS') {
         throw 'Expected the SQLEXPRESS Release configuration'
     }
 }
-function Build-Installer {
+function Build-Installer([switch]$UsePreparedVersion) {
     $iss = Read-Text $setup
     $relative = Read-Field $iss '(?im)^source: "([^"]+\\bin\\Release\\\*)"'
     Write-Text "$stage\staging.iss" ($iss.Replace($relative,"$bin\*")) $setup
     Write-Host "Building $installer"
     & "$pf\Inno Setup 6\ISCC.exe" /Q "/O$stage\output" "$stage\staging.iss" *> "$stage\installer.log"
-    if ($LASTEXITCODE -or (Get-Item "$stage\output\$installer").VersionInfo.ProductVersion.Trim() -ne $label) {
+    $output = "$stage\output\$installer"
+    if ($LASTEXITCODE -or !(Test-Path -LiteralPath $output -PathType Leaf) -or
+        (!$UsePreparedVersion -and (Get-Item -LiteralPath $output).VersionInfo.ProductVersion.Trim() -ne $label)) {
         throw "Installer build failed. See $stage\installer.log"
     }
-    Register-Change "$(Split-Path $setup)\Output\$installer" "$stage\output\$installer"
+    Register-Change "$(Split-Path $setup)\Output\$installer" $output
 }
 
 function Complete-Release {
@@ -90,7 +94,11 @@ function Complete-Release {
     if ($Publish) {
         . "$PSScriptRoot\Release.Dropbox.ps1"
         Publish-Release $summary
-        Write-Host "Published $label. Update Cloud manually after rollout checks."
+        if ($product -eq 'NSRetailPOS' -and $Mode -eq 'Installer') {
+            Write-Host "Published $dropRoot/$installer"
+        } else {
+            Write-Host "Published $label. Update Cloud manually after rollout checks."
+        }
     } else {
         Write-Host "Local build only. No uploads or version changes. See $stage\manifest.csv"
     }
