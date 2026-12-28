@@ -4,19 +4,18 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { cn } from '@/lib/utils'
-import type { FilterOption } from './types'
 
 const searchFrom = 10
 const shownAtMost = 100
 
 interface Props {
   id: string
-  options: FilterOption[]
+  options: { id: number; name: string }[]
   value?: number
   onChange: (option: number) => void
 }
 
-/** Picks one entry of a list. A long list, such as the suppliers, can be searched. */
+/** Picks one entry of a list. A long list, such as the suppliers, can be searched. Also used on the dashboard. */
 export function OptionPicker({ id, options, value, onChange }: Props) {
   const [open, setOpen] = useState(false)
   const [search, setSearch] = useState('')

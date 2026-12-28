@@ -6,6 +6,7 @@ import type { ReportDefinition, ReportInput } from '@/modules/reports/types'
 
 export const salesReport = 'stock.transaction-reports.sales'
 export const branchRegister = 'stock.stock-reports.stock-register.branch'
+export const warehouseRegister = 'stock.stock-reports.stock-register.warehouse'
 
 /** Opens a live report with the filters already filled in, and starts it. */
 export function useOpenReport() {

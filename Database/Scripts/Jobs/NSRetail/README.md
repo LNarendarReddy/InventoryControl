@@ -49,8 +49,8 @@ Use status scripts after each start. Step 0 contains the job result and run_stat
 
 Fills the dashboard of the web application every day at 05:00, after the average cost, maintenance and backup jobs. Setup-NSRetail does not install it.
 
-1. Run the dashboard section at the end of Database\Scripts\NSRetail_WH.sql on NSRetail, or the supplied 20261228_Dashboard.sql. It adds four tables and five procedures.
-2. Run DashboardData-01-Install.sql, then DashboardData-02-RunNow.sql outside business hours. The first run stores every day from 1 April of the financial year. It took about 5 minutes on the local copy.
+1. Run the dashboard section at the end of Database\Scripts\NSRetail_WH.sql on NSRetail, or the supplied 20261228_Dashboard.sql. It adds five tables and five procedures.
+2. Run DashboardData-01-Install.sql, then DashboardData-02-RunNow.sql outside business hours. The first run stores every day from 1 April of the financial year. It took about 8 minutes on the local copy.
 3. Check DashboardData-03-Status.sql.
 
 Later runs store the previous and current month again till yesterday, because the average cost job recalculates those months. To store other dates again, run EXEC dbo.USP_P_DASHBOARDDATA @FromDate = 'yyyymmdd', @ToDate = 'yyyymmdd'.

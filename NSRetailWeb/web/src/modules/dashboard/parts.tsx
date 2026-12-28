@@ -4,6 +4,11 @@ import { createPortal } from 'react-dom'
 import { cn } from '@/lib/utils'
 import { ExpandButton, useExpanded, useSection } from './expand'
 
+/** Shown inside one section while its own figures are read. The other sections stay as they are. */
+export const Progress = ({ label = 'Loading' }: { label?: string }) => (
+  <div role="progressbar" aria-label={label} className="progress"><span /></div>
+)
+
 export interface TableView { head: string[]; rows: (string | number)[][] }
 
 interface CardProps {
@@ -13,6 +18,7 @@ interface CardProps {
   /** The same figures as a table, for reading exact values. */
   table?: TableView
   actions?: ReactNode
+  /** The figures on screen are the earlier ones, so they are hidden behind a progress bar. */
   busy?: boolean
   className?: string
   children: ReactNode
@@ -37,7 +43,8 @@ export function Card({ id, title, note, table, actions, busy, className, childre
         )}
         <ExpandButton id={id} title={title} />
       </div>
-      <div className={cn('min-h-0 flex-1 transition-opacity', expanded && 'flex flex-col overflow-y-auto', busy && 'opacity-50')}>
+      {busy && <Progress label={`Loading ${title}`} />}
+      <div aria-busy={busy} className={cn('min-h-0 flex-1', expanded && 'flex flex-col overflow-y-auto', busy && 'stale')}>
         {asTable && table ? <DataTable {...table} /> : children}
       </div>
     </section>

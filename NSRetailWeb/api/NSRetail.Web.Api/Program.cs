@@ -1,10 +1,31 @@
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.Extensions.Hosting.WindowsServices;
 using NSRetail.Web.Api.Core;
 using NSRetail.Web.Api.Modules.Dashboard;
 using NSRetail.Web.Api.Modules.Reports;
 
-var builder = WebApplication.CreateBuilder(args);
-builder.Configuration.AddJsonFile("appsettings.Local.json", optional: true);
+// A Windows service starts in System32, so the files are looked up beside the program.
+var builder = WebApplication.CreateBuilder(new WebApplicationOptions
+{
+    Args = args, ContentRootPath = WindowsServiceHelpers.IsWindowsService() ? AppContext.BaseDirectory : null
+});
+builder.Host.UseWindowsService(options => options.ServiceName = "NSRetailWeb");
+
+// On the server the settings are outside the program folder, so an update does not touch them. See deploy\Install.ps1.
+if (builder.Configuration["settings"] is { Length: > 0 } settingsFolder)
+{
+    builder.Configuration.AddJsonFile(Path.Combine(settingsFolder, "appsettings.Local.json"), optional: false);
+    // Keeps users signed in when the service restarts.
+    var keys = builder.Services.AddDataProtection().SetApplicationName("NSRetailWeb")
+        .PersistKeysToFileSystem(new DirectoryInfo(Path.Combine(settingsFolder, "keys")));
+    if (OperatingSystem.IsWindows())
+    {
+        keys.ProtectKeysWithDpapi(protectToLocalMachine: true);
+        builder.Configuration.AddDecryptedValues();
+    }
+}
+else builder.Configuration.AddJsonFile("appsettings.Local.json", optional: true);
 
 builder.Services.AddMemoryCache();
 builder.Services.AddProblemDetails();
@@ -12,6 +33,7 @@ builder.Services.AddExceptionHandler<ApiExceptionHandler>();
 builder.Services.AddResponseCompression();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddSingleton<PasswordCipher>();
+builder.Services.AddSingleton<LoginGuard>();
 builder.Services.AddSingleton<Database>();
 builder.Services.AddSingleton<AccessService>();
 builder.Services.AddSingleton<LookupService>();
@@ -48,9 +70,29 @@ app.Use(async (context, next) =>
         context.Response.StatusCode = 400;
         return;
     }
-    context.Response.Headers.CacheControl = "no-store";
+    var headers = context.Response.Headers;
+    headers.CacheControl = "no-store";
+    headers.XContentTypeOptions = "nosniff";
+    headers["Referrer-Policy"] = "same-origin";
+    headers.ContentSecurityPolicy = "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; "
+        + "object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
     await next();
 });
+
+// The published package holds the web pages in wwwroot. During development Vite serves them.
+bool servesPages = File.Exists(Path.Combine(app.Environment.ContentRootPath, "wwwroot", "index.html"));
+// Files under assets have a new name in every version, so the browser may keep them. The page itself is checked each time.
+var pageFiles = new StaticFileOptions
+{
+    OnPrepareResponse = file => file.Context.Response.Headers.CacheControl =
+        file.Context.Request.Path.StartsWithSegments("/assets") ? "public, max-age=31536000, immutable" : "no-cache"
+};
+if (servesPages)
+{
+    app.UseDefaultFiles();
+    app.UseStaticFiles(pageFiles);
+}
+app.UseRouting(); // After the files, because the page address below matches every path.
 app.UseAuthentication();
 app.UseAuthorization();
 
@@ -59,5 +101,12 @@ api.MapAuth();
 var signedIn = api.MapGroup("").RequireAuthorization().AddEndpointFilter<ActiveUserFilter>();
 signedIn.MapAppInfo();
 foreach (var module in modules) module.MapEndpoints(signedIn.MapGroup(module.RoutePrefix));
+api.MapFallback("{**path}", () => Results.NotFound());
+if (servesPages)
+{
+    app.MapGet("/assets/{**path}", () => Results.NotFound());
+    // Report addresses contain dots, so the usual pattern, which leaves out file names, does not fit.
+    app.MapFallbackToFile("{**path}", "index.html", pageFiles);
+}
 
 app.Run();

@@ -22,12 +22,18 @@ Needs the .NET 8 SDK and Node 20.19 or later. The start script also finds the No
 2. Run `powershell -ExecutionPolicy Bypass -File start.ps1` in this folder.
 3. Open http://127.0.0.1:5173 and sign in with a Warehouse user. Press Ctrl+C in the window to stop.
 
+## Install on the server
+
+Run `publish.ps1`. It makes `package\NSRetailWeb-<version>.zip` with the program, the scripts and the steps (`deploy/DEPLOYMENT.md`). One Windows service serves the pages and the API on one HTTPS port. The settings stay in `C:\NSRetailWeb\settings` and an update does not replace them. The package holds the password key, so never commit or share it.
+
 ## Dashboard
 
 The first page after sign-in, for users who can open the Purchases, Store Stock Inward and Sales reports. Other users start on Reports.
 
 - The job `NSRetail - Dashboard Data` (05:00 daily) stores the figures till yesterday. "Data till" is the last date stored. Install steps are in `Database/Scripts/Jobs/NSRetail/README.md`.
-- Only "Today's running sales" reads the live bill tables. It shows all bills closed today, before and after day closure.
+- Only "Today's running sales" reads the live tables. It shows all bills closed today, before and after day closure: total bill amount with tax, net amount, tax, and the customer refunds made today. Refunds are shown apart and not deducted.
+- The Branch list selects all branches or one. "Sales of the 67 branches", "Needs attention" and "Top 10 and bottom 10 branches" always cover all branches. "Stock received and sales" lists the branches, or the days of the selected branch. The items of one branch come from `DASHBOARDBRANCHITEM`.
+- A section that waits for its figures shows its own progress bar (`busy` on `Card`).
 - Cost values are without tax, as in the Stock Register. Sale values are with tax, as in the Sales report. Customer returns are not deducted.
 - Wastage (category 18) and locations 91, 92, 97, 100 and 103 are left out, as in the default selection of the reports. The warehouse counts in the company totals and is not one of the 67 branches.
 - Average cost for an older month stays as it was when last stored. Each run stores the previous and current month again.
@@ -59,7 +65,7 @@ Compared with the stored procedures on the local database, not with the Windows 
 |---|---|
 | Sales | Malkipuram, 22 to 24 Dec 2026. Default options, each F3 option alone, and Hourly, Monthly and Fin. Yearly. |
 | Stock As On Date | 24 Dec 2026. Malkipuram with each F3 option alone. Warehouse and Damage & Wastage with latest and average cost. |
-| Dashboard | Stored figures against the reports. Malkipuram, 24 to 27 Dec 2026: sales, stock inward, dispatch and sales at average cost, bill count of 24 Dec. Whole company: purchases of the same days, sales by category on 26 Dec. Sales at latest cost: Malkipuram, 24 Dec, against a separate query. Today's running sales: its query run for 27 Dec gave the stored sales plus the bills awaiting closure. |
+| Dashboard | Stored figures against the reports. Malkipuram, 24 to 27 Dec 2026: sales, stock inward, dispatch and sales at average cost, bill count of 24 Dec. Whole company: purchases of the same days, sales by category on 26 Dec. Sales at latest cost: Malkipuram, 24 Dec, against a separate query. One branch selected: Malkipuram, 24 to 27 Dec: sales, stock received and direct purchases by day, sales by category and top 20 items. Today's running sales: its query run for 27 Dec gave the stored sales plus the bills awaiting closure, and customer refunds equal to the Customer Refunds report plus the refunds awaiting closure. Tax was not compared, and there were no bills of the current day to test with. |
 | Stock Register | Malkipuram, 22 to 24 Dec 2026, daily and monthly. Each F3 option alone and Warehouse on 24 Dec. |
 | Purchases | Warehouse, 24 to 26 Dec 2026. Total at average cost matches the Stock Register. One item and one supplier alone. |
 | Dispatches | Malkipuram, 24 to 26 Dec 2026, IN and OUT. IN matches the Stock Register. |

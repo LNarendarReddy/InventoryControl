@@ -1,0 +1,46 @@
+-- Creates the separate SQL login of the web app. Run it after 1-Dashboard.sql. Run as sysadmin, and again after an update that adds reports or a new financial year.
+-- It can read the data and run only the procedures that the web app uses. It cannot change data or tables.
+-- The one exception is USP_U_PASSWORD, with which a signed-in user changes the own password.
+-- Enter a long password here before the first run. Do not save it in this file.
+DECLARE @Password nvarchar(128) = N'';
+
+SET NOCOUNT ON;
+IF SUSER_ID(N'nsretail_web') IS NULL
+BEGIN
+    IF LEN(@Password) < 14 THROW 51000, 'Enter a password of at least 14 characters at the top of this script.', 1;
+    IF SERVERPROPERTY('IsIntegratedSecurityOnly') = 1 THROW 51000, 'This server accepts only Windows logins. SQL logins must be allowed first.', 1;
+    DECLARE @Login nvarchar(max) = N'CREATE LOGIN nsretail_web WITH PASSWORD = N' + QUOTENAME(@Password, '''') + N', DEFAULT_DATABASE = NSRetail;';
+    EXEC (@Login);
+END;
+
+-- The current database and the older financial years.
+DECLARE @Name sysname, @Sql nvarchar(max);
+DECLARE Databases CURSOR LOCAL FAST_FORWARD FOR
+    SELECT name FROM sys.databases
+    WHERE state = 0 AND is_read_only = 0 AND (name = N'NSRetail' OR name IN (SELECT DATABASENAME FROM NSRetail.dbo.CONNECTIONINFO));
+OPEN Databases;
+FETCH NEXT FROM Databases INTO @Name;
+WHILE @@FETCH_STATUS = 0
+BEGIN
+    SET @Sql = N'USE ' + QUOTENAME(@Name) + N';
+        IF USER_ID(N''nsretail_web'') IS NULL CREATE USER nsretail_web FOR LOGIN nsretail_web;
+        ALTER USER nsretail_web WITH LOGIN = nsretail_web;
+        ALTER ROLE db_datareader ADD MEMBER nsretail_web;
+        DECLARE @Grant nvarchar(max) = N'''';
+        SELECT @Grant += N''GRANT EXECUTE ON dbo.'' + QUOTENAME(name) + N'' TO nsretail_web;''
+        FROM sys.procedures
+        WHERE schema_id = SCHEMA_ID(N''dbo'') AND name IN (
+            N''USP_R_BRANCH'', N''USP_R_CATEGORY'', N''USP_R_DASHBOARD'', N''USP_R_DASHBOARDITEMS'',
+            N''USP_R_DASHBOARDSTATUS'', N''USP_R_DASHBOARDTODAY'', N''USP_R_DEALER'', N''USP_R_ITEMCODES'',
+            N''USP_R_USERACCESSINFO'', N''USP_R_USERLOGIN'', N''USP_RPT_CREFUND'', N''USP_RPT_DAYSALE_BY_MOP'',
+            N''USP_RPT_DISPATCH'', N''USP_RPT_PURCHASES'', N''USP_RPT_SALES'', N''USP_RPT_STOCK_ASOFDATE_BRANCH_V2'',
+            N''USP_RPT_STOCK_ASOFDATE_DW_V2'', N''USP_RPT_STOCK_ASOFDATE_WH_V2'', N''USP_RPT_STOCK_REGISTER_BRANCH_V2'', N''USP_RPT_STOCK_REGISTER_LOCATION_V2'',
+            N''USP_RPT_STOCKADJUSTMENT'', N''USP_RPT_STORE_BREFUND_REGISTER'', N''USP_RPT_STORE_STOCK_INWARD'', N''USP_RPT_SUPPLIER_RETURNS_REGISTER'',
+            N''USP_RPT_WAREHOUSE_BREFUND_RECEIPT'', N''USP_U_PASSWORD'');
+        EXEC (@Grant);';
+    EXEC (@Sql);
+    PRINT @Name + N': ready';
+    FETCH NEXT FROM Databases INTO @Name;
+END;
+CLOSE Databases;
+DEALLOCATE Databases;

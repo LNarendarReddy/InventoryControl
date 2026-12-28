@@ -4,11 +4,11 @@ import { messageOf } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import type { ReportInput } from '@/modules/reports/types'
 import { Donut, TimeChart, type Point, type Slice } from './charts'
-import { useItems, useToday, type Branch, type Cost, type Day, type Range, type Summary } from './data'
+import { useItems, useToday, type Branch, type Cost, type Day, type Place, type Range, type Summary } from './data'
 import { ExpandButton, ExpansionContext, useExpanded, useSection } from './expand'
 import { clock, count, fullDate, monthName, percent, rupees, shortDate, shortRupees } from './format'
-import { branchRegister, salesReport } from './open-report'
-import { Card, Legend, useTip } from './parts'
+import { branchRegister, salesReport, warehouseRegister } from './open-report'
+import { Card, Legend, Progress, useTip } from './parts'
 
 interface Props {
   summary: Summary
@@ -16,6 +16,8 @@ interface Props {
   cost: Cost
   busy: boolean
   firstDate: string
+  /** The selected branch. Without it the figures cover the whole company. */
+  place?: Place
   open: (reportId: string, input: Partial<ReportInput>) => void
 }
 
@@ -25,11 +27,15 @@ const soldAtCost = { name: 'Sales at cost', color: 'var(--series-2)' }
 const costNote = (cost: Cost) => `At ${cost === 'Avg' ? 'average' : 'latest'} cost price, without tax`
 const sum = <T,>(rows: T[], value: (row: T) => number) => rows.reduce((total, row) => total + value(row), 0)
 const byBranch = ['IncludeDate', 'IncludeBranch']
+const scope = (place?: Place) => place?.name ?? 'Whole company'
+const only = (place?: Place): Partial<ReportInput> => (place ? { branches: [place.id] } : {})
 
 const purchase = (day: Day, cost: Cost) => day[`purchase${cost}Cost`]
 const dispatch = (day: Day, cost: Cost) => day[`dispatch${cost}Cost`]
 const sale = (row: Day | Branch, cost: Cost) => row[`sale${cost}Cost`]
 const inward = (branch: Branch, cost: Cost) => branch[`inward${cost}Cost`]
+/** Stock received in a day: dispatches accepted and purchases received directly. */
+const receivedOn = (day: Day, cost: Cost) => purchase(day, cost) + dispatch(day, cost)
 
 /** Days, or weeks and months when there are too many days to read. */
 function group(days: Day[], values: (days: Day[]) => number[]): { points: Point[]; unit: 'day' | 'week' | 'month' } {
@@ -56,28 +62,51 @@ function group(days: Day[], values: (days: Day[]) => number[]): { points: Point[
   }
 }
 
-export function TodaySales() {
+export function TodaySales({ place }: { place?: Place }) {
   const today = useToday()
-  const { data } = today
+  const data = useMemo(() => {
+    if (!today.data) return undefined
+    const mine = <T extends { branchId: number }>(rows: T[]) => (place ? rows.filter((row) => row.branchId === place.id) : rows)
+    const payments = new Map<string, number>()
+    mine(today.data.payments).forEach(({ mopName, mopValue }) => payments.set(mopName, (payments.get(mopName) ?? 0) + mopValue))
+    return {
+      readAt: today.data.readAt, branches: mine(today.data.branches), payments: [...payments].sort((a, b) => b[1] - a[1]),
+      refunds: new Map(mine(today.data.refunds).map((refund) => [refund.branchId, refund])),
+    }
+  }, [today.data, place])
   const value = sum(data?.branches ?? [], (branch) => branch.saleValue)
+  const tax = sum(data?.branches ?? [], (branch) => branch.taxValue)
   const bills = sum(data?.branches ?? [], (branch) => branch.billCount)
+  const refunds = [...data?.refunds.values() ?? []]
+  const refundValue = sum(refunds, (refund) => refund.refundValue), refundCount = sum(refunds, (refund) => refund.refundCount)
   const { expanded, hidden } = useSection('today')
   return (
     <section className={cn('rounded-xl border bg-card px-4 py-3 xl:col-span-2', hidden && 'hidden', expanded && 'expanded flex min-h-0 flex-1 flex-col')}>
       <div className="flex flex-wrap items-center gap-x-8 gap-y-3">
         <div>
-          <h2 className="text-xs text-muted-foreground">Today's running sales</h2>
-          <p className="text-2xl font-semibold">{data ? shortRupees(value) : '…'}</p>
+          <h2 className="text-xs text-muted-foreground">Today's running sales{place && `, ${place.name}`}</h2>
+          {data ? (
+            <p className="text-2xl font-semibold" title={rupees(value)}>
+              {shortRupees(value)} <span className="text-xs font-normal text-muted-foreground">total bill amount, with tax</span>
+            </p>
+          ) : !today.isError && <div className="mt-3 w-64"><Progress label="Loading today's running sales" /></div>}
         </div>
+        {data && (bills > 0 || refundCount > 0) && (
+          <>
+            <Small label="Net amount, without tax" value={shortRupees(value - tax)} title={rupees(value - tax)} />
+            <Small label="Tax" value={shortRupees(tax)} title={rupees(tax)} />
+            <Small label={`Customer refunds (${count(refundCount)})`} value={shortRupees(refundValue)} title={rupees(refundValue)} />
+          </>
+        )}
         {today.isError ? <p className="text-destructive">{messageOf(today.error)}</p> : data && (bills === 0 ? (
-          <p className="text-muted-foreground">No bills received from the branches yet today.</p>
+          <p className="text-muted-foreground">No bills received from {place ? place.name : 'the branches'} yet today.</p>
         ) : (
           <>
             <Small label="Bills" value={count(bills)} />
             <Small label="Average bill" value={rupees(value / bills)} />
-            <Small label="Branches billing" value={count(data.branches.length)} />
+            {!place && <Small label="Branches billing" value={count(data.branches.length)} />}
             <div className="flex flex-wrap gap-x-6 gap-y-2 border-l pl-6">
-              {data.payments.map((payment) => <Small key={payment.mopName} label={payment.mopName} value={shortRupees(payment.mopValue)} />)}
+              {data.payments.map(([name, paid]) => <Small key={name} label={name} value={shortRupees(paid)} title={rupees(paid)} />)}
             </div>
           </>
         ))}
@@ -89,7 +118,9 @@ export function TodaySales() {
           <table className="w-full text-xs tabular-nums">
             <thead className="sticky top-0 bg-card text-muted-foreground">
               <tr>
-                <th className="pb-1.5 text-left font-medium">Branch</th><th className="pb-1.5 text-right font-medium">Sales</th>
+                <th className="pb-1.5 text-left font-medium">Branch</th><th className="pb-1.5 text-right font-medium">Bill amount</th>
+                <th className="pb-1.5 text-right font-medium">Tax</th><th className="pb-1.5 text-right font-medium">Net amount</th>
+                <th className="pb-1.5 text-right font-medium">Customer refunds</th>
                 <th className="pb-1.5 text-right font-medium">Bills</th><th className="pb-1.5 text-right font-medium">Average bill</th>
                 <th className="pb-1.5 text-right font-medium">Last bill</th>
               </tr>
@@ -99,6 +130,9 @@ export function TodaySales() {
                 <tr key={branch.branchId} className="border-t">
                   <td className="py-1">{branch.branchName}</td>
                   <td className="py-1 text-right font-medium">{rupees(branch.saleValue)}</td>
+                  <td className="py-1 text-right">{rupees(branch.taxValue)}</td>
+                  <td className="py-1 text-right">{rupees(branch.saleValue - branch.taxValue)}</td>
+                  <td className="py-1 text-right">{rupees(data.refunds.get(branch.branchId)?.refundValue ?? 0)}</td>
                   <td className="py-1 text-right">{count(branch.billCount)}</td>
                   <td className="py-1 text-right">{rupees(branch.saleValue / (branch.billCount || 1))}</td>
                   <td className="py-1 text-right">{clock(branch.lastBill)}</td>
@@ -112,11 +146,11 @@ export function TodaySales() {
   )
 }
 
-const Small = ({ label, value }: { label: string; value: string }) => (
-  <div><p className="text-xs text-muted-foreground">{label}</p><p className="font-semibold">{value}</p></div>
+const Small = ({ label, value, title }: { label: string; value: string; title?: string }) => (
+  <div title={title}><p className="text-xs text-muted-foreground">{label}</p><p className="font-semibold">{value}</p></div>
 )
 
-export function Figures({ summary, range, cost, busy, firstDate }: Props) {
+export function Figures({ summary, range, cost, busy, firstDate, place }: Props) {
   const now = summary.days.filter((day) => !day.previous), before = summary.days.filter((day) => day.previous)
   const days = Math.round((Date.parse(range.to) - Date.parse(range.from)) / 86400000) + 1
   // Without every day of the previous period the comparison would mislead.
@@ -127,12 +161,12 @@ export function Figures({ summary, range, cost, busy, firstDate }: Props) {
   const cards: Figure[] = [
     { id: 'total-sales', label: 'Total sales', of: value, format: shortRupees, upIsGood: true },
     { id: 'total-purchases', label: 'Purchases at cost', of: (rows) => sum(rows, (day) => purchase(day, cost)), note: costNote(cost), format: shortRupees },
-    { id: 'total-dispatches', label: 'Dispatches to branches at cost', of: (rows) => sum(rows, (day) => dispatch(day, cost)), note: costNote(cost), format: shortRupees },
+    { id: 'total-dispatches', label: place ? 'Dispatches received at cost' : 'Dispatches to branches at cost', of: (rows) => sum(rows, (day) => dispatch(day, cost)), note: costNote(cost), format: shortRupees },
     { id: 'total-bills', label: 'Bills', of: bills, format: count, upIsGood: true },
     { id: 'average-bill', label: 'Average bill value', of: (rows) => value(rows) / (bills(rows) || 1), format: rupees, upIsGood: true },
   ]
   return (
-    <div className={cn('grid grid-cols-2 gap-4 transition-opacity md:grid-cols-3 lg:grid-cols-5 xl:col-span-2', busy && 'opacity-50', open && (cards.some(({ id }) => id === open) ? 'flex min-h-0 flex-1 flex-col' : 'hidden'))}>
+    <div className={cn('grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-5 xl:col-span-2', open && (cards.some(({ id }) => id === open) ? 'flex min-h-0 flex-1 flex-col' : 'hidden'))}>
       {cards.map((card) => {
         const current = card.of(now), earlier = card.of(before)
         const change = comparable && earlier > 0 ? current / earlier - 1 : undefined
@@ -153,11 +187,12 @@ export function Figures({ summary, range, cost, busy, firstDate }: Props) {
             </p>
           </>
         )
-        if (card.id === open) return <FigureTrend key={card.id} card={card} days={summary.days}>{figures}</FigureTrend>
+        if (card.id === open) return <FigureTrend key={card.id} card={card} days={summary.days} place={place} busy={busy}>{figures}</FigureTrend>
         return (
           <section key={card.id} className={cn('relative rounded-xl border bg-card px-4 py-3', open && 'hidden')}>
             <h2 className="pr-6 text-xs text-muted-foreground">{card.label}</h2>
-            {figures}
+            {busy && <div className="absolute inset-x-4 top-12"><Progress label={`Loading ${card.label}`} /></div>}
+            <div aria-busy={busy} className={cn(busy && 'stale')}>{figures}</div>
             <div className="absolute top-1.5 right-1.5"><ExpandButton id={card.id} title={card.label} /></div>
           </section>
         )
@@ -176,11 +211,11 @@ interface Figure {
 }
 
 /** An expanded figure shows how it moved over the period. */
-function FigureTrend({ card, days, children }: { card: Figure; days: Day[]; children: ReactNode }) {
+function FigureTrend({ card, days, place, busy, children }: { card: Figure; days: Day[]; place?: Place; busy: boolean; children: ReactNode }) {
   const { points, unit } = group(days, (rows) => [card.of(rows)])
   const exact = card.format === shortRupees ? rupees : card.format
   return (
-    <Card id={card.id} title={card.label} note={`Whole company, by ${unit}.${card.note ? ` ${card.note}` : ''}`}
+    <Card id={card.id} title={card.label} busy={busy} note={`${scope(place)}, by ${unit}.${card.note ? ` ${card.note}` : ''}`}
       table={{ head: ['Date', card.label], rows: points.map((point) => [point.title, exact(point.values[0])]) }}>
       <div className="mb-4">{children}</div>
       <TimeChart kind="columns" points={points} series={[{ name: card.label, color: 'var(--series-1)' }]} label={`${card.label} over time`}
@@ -189,12 +224,12 @@ function FigureTrend({ card, days, children }: { card: Figure; days: Day[]; chil
   )
 }
 
-export function PurchaseVersusSales({ summary, cost, busy }: Props) {
+export function PurchaseVersusSales({ summary, cost, busy, place }: Props) {
   const { points, unit } = useMemo(
     () => group(summary.days, (days) => [sum(days, (day) => purchase(day, cost)), sum(days, (day) => sale(day, cost))]), [summary, cost])
   const bought = sum(points, (point) => point.values[0]), sold = sum(points, (point) => point.values[1])
   return (
-    <Card id="purchases-sales" title="Purchases and sales" note={`Whole company, by ${unit}. ${costNote(cost)}`} busy={busy}
+    <Card id="purchases-sales" title="Purchases and sales" note={`${scope(place)}, by ${unit}. ${costNote(cost)}.${place && !place.isWarehouse ? ' Purchases are those received directly from suppliers.' : ''}`} busy={busy}
       table={{ head: ['Date', purchases.name, soldAtCost.name], rows: points.map((point) => [point.title, ...point.values.map(rupees)]) }}>
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
         <p>
@@ -208,17 +243,17 @@ export function PurchaseVersusSales({ summary, cost, busy }: Props) {
   )
 }
 
-export function DailySales({ summary, busy, open }: Props) {
+export function DailySales({ summary, busy, open, place }: Props) {
   const { points, unit } = useMemo(
     () => group(summary.days, (days) => [sum(days, (day) => day.saleValue), sum(days, (day) => day.billCount)]), [summary])
   const line = useMemo(() => points.map((point) => ({ ...point, values: point.values.slice(0, 1) })), [points])
   const best = points.reduce<Point | undefined>((top, point) => (!top || point.values[0] > top.values[0] ? point : top), undefined)
   return (
-    <Card id="sales-by-day" title={`Sales by ${unit}`} note={`Whole company, total sale value with tax.${unit === 'day' ? ' Click a day to open its Sales report.' : ''}`} busy={busy}
+    <Card id="sales-by-day" title={`Sales by ${unit}`} note={`${scope(place)}, total sale value with tax.${unit === 'day' ? ' Click a day to open its Sales report.' : ''}`} busy={busy}
       table={{ head: ['Date', 'Sales', 'Bills'], rows: points.map((point) => [point.title, rupees(point.values[0]), count(point.values[1])]) }}>
       <p className="mb-2">{best && <>Highest: <strong>{shortRupees(best.values[0])}</strong> <span className="text-muted-foreground">on {best.title}</span></>}</p>
       <TimeChart kind="line" points={line} series={[{ name: 'Sales', color: 'var(--series-1)' }]} label="Sales over time" format={rupees}
-        onOpen={unit === 'day' ? (point) => open(salesReport, { fromDate: point.key, toDate: point.key, includes: byBranch }) : undefined} />
+        onOpen={unit === 'day' ? (point) => open(salesReport, { fromDate: point.key, toDate: point.key, includes: byBranch, ...only(place) }) : undefined} />
     </Card>
   )
 }
@@ -312,20 +347,33 @@ export function BranchShare({ summary, busy, open }: Props) {
   )
 }
 
-const orders = { difference: 'Biggest difference first', sales: 'Highest sales first', name: 'Branch name' }
+type Order = 'difference' | 'sales' | 'name'
 
-export function DispatchVersusSales({ summary, cost, busy, open }: Props) {
-  const [order, setOrder] = useState<keyof typeof orders>('difference')
-  const rows = useMemo(() => summary.branches
-    .map((branch) => ({ id: branch.branchId, name: branch.branchName, received: inward(branch, cost), sold: sale(branch, cost) }))
-    .sort((a, b) => order === 'name' ? a.name.localeCompare(b.name)
-      : order === 'sales' ? b.sold - a.sold : (b.received - b.sold) - (a.received - a.sold)), [summary, cost, order])
+/** One line for each branch, or for each day when one branch is selected. */
+export function DispatchVersusSales({ summary, cost, busy, open, place }: Props) {
+  const [branchOrder, setBranchOrder] = useState<Order>('difference')
+  const [dayOrder, setDayOrder] = useState<Order>('name')
+  const [order, setOrder] = place ? [dayOrder, setDayOrder] : [branchOrder, setBranchOrder]
+  const orders: Record<Order, string> = { difference: 'Biggest difference first', sales: 'Highest sales first', name: place ? 'Latest day first' : 'Branch name' }
+  const rows = useMemo(() => {
+    const list = place
+      ? summary.days.filter((day) => !day.previous).map((day) => ({
+        id: day.summaryDate.slice(0, 10), name: fullDate(day.summaryDate), received: receivedOn(day, cost), sold: sale(day, cost), branch: place.id,
+      })).reverse()
+      : summary.branches.map((branch) => ({
+        id: String(branch.branchId), name: branch.branchName, received: inward(branch, cost), sold: sale(branch, cost), branch: branch.branchId,
+      })).sort((a, b) => a.name.localeCompare(b.name))
+    return order === 'name' ? list
+      : list.sort((a, b) => order === 'sales' ? b.sold - a.sold : (b.received - b.sold) - (a.received - a.sold))
+  }, [summary, cost, order, place])
+  const openRegister = (row: (typeof rows)[number]) => open(place?.isWarehouse ? warehouseRegister : branchRegister,
+    place ? { branches: [row.branch], periodicity: 'Daily', fromDate: row.id, toDate: row.id } : { branches: [row.branch], periodicity: 'Monthly' })
   const most = Math.max(1, ...rows.flatMap((row) => [row.received, row.sold]))
   return (
-    <Card id="received-sales" title="Stock received and sales by branch" busy={busy} className="xl:row-span-2"
-      note={`Dispatches accepted and direct purchases, against sales. ${costNote(cost)}`}
+    <Card id="received-sales" title={`Stock received and sales by ${place ? 'day' : 'branch'}`} busy={busy} className="xl:row-span-2"
+      note={`${place ? `${place.name}. ` : ''}Dispatches accepted and direct purchases, against sales. ${costNote(cost)}`}
       actions={(
-        <select aria-label="Order" value={order} onChange={(event) => setOrder(event.target.value as keyof typeof orders)}
+        <select aria-label="Order" value={order} onChange={(event) => setOrder(event.target.value as Order)}
           className="h-7 rounded-md border border-input bg-background px-1.5 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring">
           {Object.entries(orders).map(([id, name]) => <option key={id} value={id}>{name}</option>)}
         </select>
@@ -338,7 +386,7 @@ export function DispatchVersusSales({ summary, cost, busy, open }: Props) {
         <table className="w-full table-fixed text-xs tabular-nums">
           <thead className="sticky top-0 z-10 bg-card text-muted-foreground">
             <tr>
-              <th className="w-[28%] pb-1.5 text-left font-medium">Branch</th><th aria-label="Received and sold as bars" />
+              <th className="w-[28%] pb-1.5 text-left font-medium">{place ? 'Date' : 'Branch'}</th><th aria-label="Received and sold as bars" />
               <th className="w-20 pb-1.5 text-right font-medium">Received</th><th className="w-20 pb-1.5 text-right font-medium">Sold</th>
               <th className="w-24 pb-1.5 text-right font-medium">Difference</th>
             </tr>
@@ -347,8 +395,7 @@ export function DispatchVersusSales({ summary, cost, busy, open }: Props) {
             {rows.map((row) => (
               <tr key={row.id} className="border-t hover:bg-accent/60">
                 <td className="py-1 pr-2">
-                  <button type="button" title={`Open the Stock Register of ${row.name}`}
-                    onClick={() => open(branchRegister, { branches: [row.id], periodicity: 'Monthly' })}
+                  <button type="button" title={`Open the Stock Register of ${row.name}`} onClick={() => openRegister(row)}
                     className="block max-w-full truncate rounded text-left outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring">{row.name}</button>
                 </td>
                 <td className="pr-2">
@@ -458,23 +505,23 @@ export function RankedBranches({ summary, busy, open }: Props) {
   )
 }
 
-export function Categories({ summary, busy, open }: Props) {
+export function Categories({ summary, busy, open, place }: Props) {
   const rows = summary.categories.filter((category) => category.saleValue > 0)
     .map((category): BarRow => ({ id: category.categoryId, name: category.categoryName, value: category.saleValue, before: category.previousSaleValue }))
   return (
-    <Card id="categories" title="Sales by category" note="Whole company, total sale value with tax. Click a category to open its Sales report." busy={busy}>
+    <Card id="categories" title="Sales by category" note={`${scope(place)}, total sale value with tax. Click a category to open its Sales report.`} busy={busy}>
       <Bars rows={rows} most={Math.max(1, rows[0]?.value ?? 0)}
-        onOpen={(id) => open(salesReport, { categories: [id], includes: ['IncludeDate', 'IncludeCategory'] })} />
+        onOpen={(id) => open(salesReport, { categories: [id], includes: ['IncludeDate', 'IncludeCategory'], ...only(place) })} />
     </Card>
   )
 }
 
-export function TopItems({ range }: { range: Range }) {
-  const items = useItems(range)
+export function TopItems({ range, place }: { range: Range; place?: Place }) {
+  const items = useItems(range, place?.id)
   const expanded = useExpanded()
   return (
-    <Card id="items" title="Top 20 selling items" note="By total sale value, whole company" busy={items.isPlaceholderData}>
-      {items.isError ? <p className="text-destructive">{messageOf(items.error)}</p> : !items.data ? <div className="h-60 animate-pulse rounded bg-muted" /> : (
+    <Card id="items" title="Top 20 selling items" note={`${scope(place)}, by total sale value`} busy={items.isPlaceholderData}>
+      {items.isError ? <p className="text-destructive">{messageOf(items.error)}</p> : !items.data ? <div className="h-60"><Progress label="Loading Top 20 selling items" /></div> : (
         <div className={cn('overflow-auto', expanded ? 'min-h-0 flex-1' : 'max-h-96')}>
           <table className="w-full text-xs tabular-nums">
             <thead className="sticky top-0 bg-card text-muted-foreground">

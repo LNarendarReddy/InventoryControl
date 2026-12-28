@@ -7,3 +7,5 @@ dist/
 *.tsbuildinfo
 # Connection strings and keys stay on the machine
 appsettings.Local.json
+# The install package holds the password key
+package/

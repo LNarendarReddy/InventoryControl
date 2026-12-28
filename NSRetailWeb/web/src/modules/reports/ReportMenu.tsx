@@ -27,10 +27,12 @@ export function ReportMenu({ items }: { items: MenuItem[] }) {
   const text = search.trim().toLowerCase()
   const shown = useMemo(() => (text ? matching(items, text) : items), [items, text])
 
-  // Open the levels above the current report, also when it was reached by its address.
+  // Open the levels above the current report, also when it was reached by its address. On a phone the list covers the report, so it closes.
   useEffect(() => {
     const parts = current.split('.')
-    if (parts.length > 1) setOpen((old) => new Set([...old, ...parts.slice(0, -1).map((_, i) => parts.slice(0, i + 1).join('.'))]))
+    if (parts.length < 2) return
+    setOpen((old) => new Set([...old, ...parts.slice(0, -1).map((_, i) => parts.slice(0, i + 1).join('.'))]))
+    if (window.matchMedia('(width < 48rem)').matches) setCollapsed(true)
   }, [current])
 
   const collapse = (value: boolean) => {

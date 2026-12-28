@@ -59,12 +59,22 @@ public class TodayBranch
     public int BranchId { get; init; }
     public string BranchName { get; init; } = "";
     public int BillCount { get; init; }
+    /// <summary>Bill amount with tax.</summary>
     public decimal SaleValue { get; init; }
+    public decimal TaxValue { get; init; }
     public DateTime LastBill { get; init; }
+}
+
+public class TodayRefund
+{
+    public int BranchId { get; init; }
+    public int RefundCount { get; init; }
+    public decimal RefundValue { get; init; }
 }
 
 public class TodayPayment
 {
+    public int BranchId { get; init; }
     public string MopName { get; init; } = "";
     public decimal MopValue { get; init; }
 }
@@ -76,6 +86,8 @@ public class TodayPayment
 public class DashboardModule : IWebModule
 {
     private const int TimeoutSeconds = 120;
+    // Test, old and damage locations, which the dashboard leaves out.
+    private static readonly int[] LeftOut = [91, 92, 97, 100, 103];
 
     public string RoutePrefix => "/dashboard";
 
@@ -91,10 +103,15 @@ public class DashboardModule : IWebModule
             return await connection.QuerySingleAsync<DashboardStatus>(Procedure("USP_R_DASHBOARDSTATUS", null, cancel));
         });
 
-        group.MapGet("/summary", async (DateOnly from, DateOnly to, Database database, CancellationToken cancel) =>
+        group.MapGet("/branches", async (LookupService lookups) =>
+            (await lookups.BranchesAsync(null, includeDeleted: false)).Where(branch => !LeftOut.Contains(branch.Id))
+                .OrderBy(branch => branch.IsWarehouse).ThenBy(branch => branch.Name).Select(branch => new { branch.Id, branch.Name, branch.IsWarehouse }));
+
+        // Without a branch the figures cover the whole company.
+        group.MapGet("/summary", async (DateOnly from, DateOnly to, int? branch, Database database, CancellationToken cancel) =>
         {
             await using var connection = database.Connect();
-            using var sets = await connection.QueryMultipleAsync(Procedure("USP_R_DASHBOARD", Dates(from, to), cancel));
+            using var sets = await connection.QueryMultipleAsync(Procedure("USP_R_DASHBOARD", Filters(from, to, branch), cancel));
             return new
             {
                 days = (await sets.ReadAsync<DashboardDay>()).ToList(),
@@ -103,10 +120,10 @@ public class DashboardModule : IWebModule
             };
         });
 
-        group.MapGet("/items", async (DateOnly from, DateOnly to, Database database, CancellationToken cancel) =>
+        group.MapGet("/items", async (DateOnly from, DateOnly to, int? branch, Database database, CancellationToken cancel) =>
         {
             await using var connection = database.Connect();
-            return (await connection.QueryAsync<DashboardItem>(Procedure("USP_R_DASHBOARDITEMS", Dates(from, to), cancel))).ToList();
+            return (await connection.QueryAsync<DashboardItem>(Procedure("USP_R_DASHBOARDITEMS", Filters(from, to, branch), cancel))).ToList();
         });
 
         group.MapGet("/today", async (Database database, CancellationToken cancel) =>
@@ -117,14 +134,15 @@ public class DashboardModule : IWebModule
             {
                 branches = (await sets.ReadAsync<TodayBranch>()).ToList(),
                 payments = (await sets.ReadAsync<TodayPayment>()).ToList(),
+                refunds = (await sets.ReadAsync<TodayRefund>()).ToList(),
                 readAt = DateTime.Now
             };
         });
     }
 
-    private static object Dates(DateOnly from, DateOnly to) => new
+    private static object Filters(DateOnly from, DateOnly to, int? branch) => new
     {
-        FromDate = from.ToDateTime(TimeOnly.MinValue), ToDate = to.ToDateTime(TimeOnly.MinValue)
+        FromDate = from.ToDateTime(TimeOnly.MinValue), ToDate = to.ToDateTime(TimeOnly.MinValue), BranchID = branch
     };
 
     private static CommandDefinition Procedure(string name, object? parameters, CancellationToken cancel) =>

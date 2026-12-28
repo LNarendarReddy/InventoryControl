@@ -4,27 +4,30 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { messageOf } from '@/lib/api'
-import { cn } from '@/lib/utils'
+import { OptionPicker } from '@/modules/reports/OptionPicker'
 import type { ReportInput } from '@/modules/reports/types'
-import { preloadDashboard, presetRange, presets, useStatus, useSummary, type Cost, type Preset, type Range } from './data'
+import { preloadDashboard, presetRange, presets, useBranches, useStatus, useSummary, type Cost, type Preset, type Range } from './data'
 import { ExpansionContext, useExpansion } from './expand'
 import { clock, fullDate } from './format'
 import { useOpenReport } from './open-report'
+import { Progress } from './parts'
 import {
   Alerts, BranchShare, Categories, DailySales, DispatchVersusSales, Figures, PurchaseVersusSales, RankedBranches, TodaySales, TopItems,
 } from './sections'
 import './dashboard.css'
 
 // Kept while the user works in other modules.
-let choice: { preset: Preset; custom?: Range; cost: Cost; expanded?: string } = { preset: 'month', cost: 'Avg' }
+let choice: { preset: Preset; custom?: Range; cost: Cost; branch?: number; expanded?: string } = { preset: 'month', cost: 'Avg' }
 
 const select = 'h-8 rounded-md border border-input bg-background px-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring'
+
+const allBranches = 0
 
 export default function DashboardModule() {
   const client = useQueryClient()
   const status = useStatus()
   const openReport = useOpenReport()
-  const [{ preset, custom, cost, expanded }, setChoice] = useState(choice)
+  const [{ preset, custom, cost, branch, expanded }, setChoice] = useState(choice)
   const [error, setError] = useState<string>()
 
   useEffect(() => { void preloadDashboard(client) }, [client])
@@ -36,7 +39,11 @@ export default function DashboardModule() {
   const expansion = useMemo(() => ({ id: expanded, set: expand }), [expanded, expand])
   const filled = status.data?.dataTill ? status.data : undefined
   const range = filled && (preset === 'custom' && custom ? custom : presetRange(preset === 'custom' ? 'month' : preset, filled))
-  const summary = useSummary(range)
+  const branches = useBranches()
+  const place = branches.data?.find(({ id }) => id === branch)
+  // Three sections always compare all branches, so their figures are read apart from those of the selected branch.
+  const company = useSummary(range)
+  const selected = useSummary(range, place?.id)
 
   const open = async (reportId: string, input: Partial<ReportInput>) => {
     setError(undefined)
@@ -61,7 +68,11 @@ export default function DashboardModule() {
     change({ preset: 'custom', custom: next })
   }
 
-  const props = summary.data && { summary: summary.data, range, cost, busy: summary.isPlaceholderData, firstDate: first, open }
+  const props = { range, cost, firstDate: first, open }
+  const all = company.data && { ...props, summary: company.data, busy: company.isPlaceholderData }
+  const own = selected.data && { ...props, summary: selected.data, busy: selected.isPlaceholderData, place }
+  const failed = company.isError ? company : selected.isError ? selected : undefined
+  const waiting = <Waiting hidden={!!expanded} />
   return (
     <div className="flex h-full flex-col">
       <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b bg-card px-4 py-2.5">
@@ -84,6 +95,13 @@ export default function DashboardModule() {
             <option value="Latest">Latest cost</option>
           </select>
         </label>
+        <div className="flex items-center gap-1.5 text-muted-foreground">
+          <label htmlFor="dashboard-branch">Branch</label>
+          <div className="w-48 text-foreground">
+            <OptionPicker id="dashboard-branch" options={[{ id: allBranches, name: 'All branches' }, ...branches.data ?? []]} value={place?.id ?? allBranches}
+              onChange={(id) => change({ branch: id === allBranches ? undefined : id })} />
+          </div>
+        </div>
         <p className="ml-auto" title={filled.completedDate ? `Stored on ${fullDate(filled.completedDate)} at ${clock(filled.completedDate)}` : undefined}>
           <span className="text-muted-foreground">Data till</span> <strong className="font-semibold">{fullDate(last)}</strong>
         </p>
@@ -93,27 +111,24 @@ export default function DashboardModule() {
       <div ref={scroller} className="dashboard min-h-0 flex-1 overflow-y-auto">
         <ExpansionContext value={expansion}>
           <main className={expanded ? 'flex h-full flex-col p-4' : 'mx-auto grid max-w-[1800px] grid-cols-1 gap-4 p-4 xl:grid-cols-2'}>
-            <TodaySales />
-            {props ? (
-              <>
-                <Figures {...props} />
-                <PurchaseVersusSales {...props} />
-                <DailySales {...props} />
-                <BranchShare {...props} />
-                <DispatchVersusSales {...props} />
-                <Alerts {...props} />
-                <RankedBranches {...props} />
-                <Categories {...props} />
-              </>
-            ) : summary.isError ? <div className="xl:col-span-2"><Notice text={messageOf(summary.error)} onRetry={() => summary.refetch()} /></div>
-              : [0, 1, 2, 3].map((i) => <div key={i} className={cn('h-72 animate-pulse rounded-xl border bg-card', expanded && i > 0 && 'hidden')} />)}
-            <TopItems range={range} />
+            <TodaySales place={place} />
+            {failed && <div className="xl:col-span-2"><Notice text={messageOf(failed.error)} onRetry={() => failed.refetch()} /></div>}
+            {own ? <><Figures {...own} /><PurchaseVersusSales {...own} /><DailySales {...own} /></> : !selected.isError && <>{waiting}{waiting}</>}
+            {all ? <BranchShare {...all} /> : !company.isError && waiting}
+            {own && <DispatchVersusSales {...own} />}
+            {all ? <><Alerts {...all} /><RankedBranches {...all} /></> : !company.isError && waiting}
+            {own && <Categories {...own} />}
+            <TopItems range={range} place={place} />
           </main>
         </ExpansionContext>
       </div>
     </div>
   )
 }
+
+/** A section before its first figures arrive. */
+const Waiting = ({ hidden }: { hidden: boolean }) =>
+  hidden ? null : <div className="h-72 rounded-xl border bg-card p-4"><Progress /></div>
 
 function Notice({ text, onRetry }: { text: string; onRetry: () => void }) {
   return (

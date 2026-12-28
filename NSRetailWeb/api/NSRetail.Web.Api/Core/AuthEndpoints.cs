@@ -3,7 +3,6 @@ using System.Security.Claims;
 using Dapper;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
-using Microsoft.Extensions.Caching.Memory;
 
 namespace NSRetail.Web.Api.Core;
 
@@ -12,9 +11,6 @@ public record ChangePasswordRequest(string? OldPassword, string? NewPassword);
 
 public static class AuthEndpoints
 {
-    private const int MaxFailures = 5;
-    private static readonly TimeSpan LockTime = TimeSpan.FromMinutes(5);
-
     public static void MapAuth(this RouteGroupBuilder api)
     {
         api.MapPost("/auth/login", LoginAsync);
@@ -23,14 +19,12 @@ public static class AuthEndpoints
     }
 
     private static async Task<IResult> LoginAsync(LoginRequest request, HttpContext context, Database database,
-        PasswordCipher cipher, AccessService access, IMemoryCache cache, CancellationToken cancel)
+        PasswordCipher cipher, AccessService access, LoginGuard guard, CancellationToken cancel)
     {
         string userName = request.UserName?.Trim().ToLowerInvariant() ?? "", password = request.Password?.Trim() ?? "";
         if (userName.Length == 0 || password.Length == 0) throw new UserException("Enter the user name and password.");
 
-        string failureKey = $"login:{context.Connection.RemoteIpAddress}:{userName}";
-        if (cache.TryGetValue(failureKey, out int failures) && failures >= MaxFailures)
-            throw new UserException("Too many failed attempts. Try again in 5 minutes.", 429);
+        guard.Start(context.Connection.RemoteIpAddress, userName);
 
         await using var connection = database.Connect();
         // USP_R_USERLOGIN compares this with the Windows version. The web app has its own version, so it passes the expected one.
@@ -39,11 +33,8 @@ public static class AuthEndpoints
             new { USERNAME = userName, PASSWORD = cipher.Encrypt(password), APPVERSION = version }, null, cancel);
 
         if (result.Rows.Count == 0 || result.IndexOf("USERID") < 0)
-        {
-            cache.Set(failureKey, failures + 1, LockTime);
             throw new UserException(result.Rows.FirstOrDefault()?[0] as string ?? "Error in login", 401);
-        }
-        cache.Remove(failureKey);
+        guard.Succeeded(context.Connection.RemoteIpAddress, userName);
 
         string Value(string column) => Convert.ToString(result.Rows[0][result.IndexOf(column)])?.Trim() ?? "";
         int userId = int.Parse(Value("USERID"));

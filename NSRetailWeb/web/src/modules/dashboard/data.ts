@@ -37,10 +37,14 @@ export interface Item { itemId: number; skuCode: string | null; itemName: string
 export interface Summary { days: Day[]; branches: Branch[]; categories: Category[] }
 
 export interface Today {
-  branches: { branchId: number; branchName: string; billCount: number; saleValue: number; lastBill: string }[]
-  payments: { mopName: string; mopValue: number }[]
+  branches: { branchId: number; branchName: string; billCount: number; saleValue: number; taxValue: number; lastBill: string }[]
+  payments: { branchId: number; mopName: string; mopValue: number }[]
+  refunds: { branchId: number; refundCount: number; refundValue: number }[]
   readAt: string
 }
+
+/** An entry of the Branch list. */
+export interface Place { id: number; name: string; isWarehouse: boolean }
 
 export type Cost = 'Avg' | 'Latest'
 export interface Range { from: string; to: string }
@@ -78,10 +82,12 @@ export function presetRange(preset: Exclude<Preset, 'custom'>, status: Status): 
 // The abort signal is left out on purpose: a request goes on when the user opens another page.
 const kept = { gcTime: Infinity }
 const statusQuery = { queryKey: ['dashboard', 'status'], queryFn: () => getJson<Status>('/dashboard/status'), ...kept }
-const summaryQuery = ({ from, to }: Range) =>
-  ({ queryKey: ['dashboard', 'summary', from, to], queryFn: () => getJson<Summary>(`/dashboard/summary?from=${from}&to=${to}`), ...kept })
-const itemsQuery = ({ from, to }: Range) =>
-  ({ queryKey: ['dashboard', 'items', from, to], queryFn: () => getJson<Item[]>(`/dashboard/items?from=${from}&to=${to}`), ...kept })
+const branchesQuery = { queryKey: ['dashboard', 'branches'], queryFn: () => getJson<Place[]>('/dashboard/branches'), ...kept }
+const query = ({ from, to }: Range, branch?: number) => `from=${from}&to=${to}${branch === undefined ? '' : `&branch=${branch}`}`
+const summaryQuery = (range: Range, branch?: number) =>
+  ({ queryKey: ['dashboard', 'summary', range.from, range.to, branch ?? 'all'], queryFn: () => getJson<Summary>(`/dashboard/summary?${query(range, branch)}`), ...kept })
+const itemsQuery = (range: Range, branch?: number) =>
+  ({ queryKey: ['dashboard', 'items', range.from, range.to, branch ?? 'all'], queryFn: () => getJson<Item[]>(`/dashboard/items?${query(range, branch)}`), ...kept })
 
 /** Loads the first view without depending on the page, so it is ready when the user comes back. */
 export async function preloadDashboard(client: QueryClient) {
@@ -94,8 +100,10 @@ export async function preloadDashboard(client: QueryClient) {
 
 const none: Range = { from: '', to: '' }
 export const useStatus = () => useQuery(statusQuery)
-export const useSummary = (range?: Range) => useQuery({ ...summaryQuery(range ?? none), enabled: !!range, placeholderData: keepPreviousData })
-export const useItems = (range?: Range) => useQuery({ ...itemsQuery(range ?? none), enabled: !!range, placeholderData: keepPreviousData })
+export const useBranches = () => useQuery(branchesQuery)
+/** The whole company, or one branch. */
+export const useSummary = (range?: Range, branch?: number) => useQuery({ ...summaryQuery(range ?? none, branch), enabled: !!range, placeholderData: keepPreviousData })
+export const useItems = (range?: Range, branch?: number) => useQuery({ ...itemsQuery(range ?? none, branch), enabled: !!range, placeholderData: keepPreviousData })
 
 const fiveMinutes = 5 * 60 * 1000
 export const useToday = () => useQuery({

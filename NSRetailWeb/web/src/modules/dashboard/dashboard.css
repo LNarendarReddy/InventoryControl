@@ -28,3 +28,12 @@
 /* An expanded section has room for larger text. */
 .expanded .text-xs { font-size: 0.875rem; }
 .expanded .text-\[11px\] { font-size: 0.8125rem; }
+
+/* A section that is loading. Nothing changes for the first moments, so a quick answer does not flicker. */
+.progress { height: 4px; overflow: hidden; border-radius: 2px; background: var(--muted); animation: appear 0.1s 0.15s both; }
+.progress > span { display: block; width: 35%; height: 100%; border-radius: 2px; background: var(--series-1); animation: slide 1.2s ease-in-out infinite; }
+.stale { pointer-events: none; animation: vanish 0.1s 0.15s both; }
+@keyframes appear { from { opacity: 0; } }
+@keyframes vanish { to { opacity: 0; } }
+@keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(286%); } }
+@media (prefers-reduced-motion: reduce) { .progress > span { width: 100%; animation: none; opacity: 0.6; } }
