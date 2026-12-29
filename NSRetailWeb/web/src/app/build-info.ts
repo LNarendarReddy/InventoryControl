@@ -1,7 +1,24 @@
-export const versionDate = '28-12-2026'
+export const versionDate = '29-12-2026'
 
 /** Shown under Build info, newest first. */
 export const buildNotes = [
+  {
+    version: '0.5.4',
+    notes: [
+      'New dashboard sections: Sales by classification, sub classification, brand and manufacturer. Each has a total and follows the dates and the branch.',
+      'Top selling items can show 20, 50, 100, 200, 300, 500 or 1000 items, with their total and the total of all items.',
+      'Sales by day shows its total, and tables in the dashboard have a total at the bottom.',
+      'Dispatches to branches in the dashboard is now Stock received by branches. It adds the stock entry made at the branches, so it is the same as Received in Stock received and sales by branch.',
+    ],
+  },
+  {
+    version: '0.5.2',
+    notes: [
+      'The circle chart of the dashboard includes the warehouse, so its total is the same as Total sales.',
+      'Total sales shows the branches and the warehouse apart, and Sales by category shows its total.',
+      'Sold in the dashboard is now called Cost of goods sold, without tax.',
+    ],
+  },
   {
     version: '0.5.1',
     notes: [

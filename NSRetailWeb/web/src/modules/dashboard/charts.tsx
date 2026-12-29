@@ -112,7 +112,7 @@ export function TimeChart({ kind, points, series, label, format, axis = axisRupe
   )
 }
 
-export interface Slice { id: number | null; name: string; value: number; color: string; ink: string }
+export interface Slice { id: number | null; name: string; mark?: string; value: number; color: string; ink: string }
 
 /** A donut with the rank inside each slice. The names and values are listed beside it. */
 export function Donut({ slices, total, center, active, onActive, onOpen }: {
@@ -146,7 +146,7 @@ export function Donut({ slices, total, center, active, onActive, onOpen }: {
               onClick={() => slice.id !== null && onOpen(slice)}>
               <path d={`M${at(outer, start)}A${outer},${outer} 0 ${large} 1 ${at(outer, end)}L${at(inner, end)}A${inner},${inner} 0 ${large} 0 ${at(inner, start)}Z`}
                 fill={slice.color} stroke="var(--card)" strokeWidth={2} />
-              {share > 0.018 && <text x={textX} y={textY + 4} textAnchor="middle" fill={slice.ink} className="text-[11px] font-medium">{slice.id === null ? 'Others' : i + 1}</text>}
+              {share > 0.018 && <text x={textX} y={textY + 4} textAnchor="middle" fill={slice.ink} className="text-[11px] font-medium">{slice.mark ?? (slice.id === null ? 'Others' : i + 1)}</text>}
             </g>
           )
         })}

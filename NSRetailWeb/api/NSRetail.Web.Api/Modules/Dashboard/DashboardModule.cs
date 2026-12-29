@@ -1,4 +1,5 @@
 using System.Data;
+using System.Text.Json.Serialization;
 using Dapper;
 using NSRetail.Web.Api.Core;
 
@@ -12,6 +13,9 @@ public class DashboardDay
     public bool Previous { get; init; }
     public decimal PurchaseAvgCost { get; init; }
     public decimal PurchaseLatestCost { get; init; }
+    /// <summary>Stock entry made at the branches, without that of the warehouse.</summary>
+    public decimal BranchPurchaseAvgCost { get; set; }
+    public decimal BranchPurchaseLatestCost { get; set; }
     public decimal DispatchAvgCost { get; init; }
     public decimal DispatchLatestCost { get; init; }
     public decimal SaleAvgCost { get; init; }
@@ -52,6 +56,18 @@ public class DashboardItem
     public string? CategoryName { get; init; }
     public decimal SaleQuantity { get; init; }
     public decimal SaleValue { get; init; }
+    /// <summary>Sales of all items, also of those not in the list.</summary>
+    [JsonIgnore] public decimal TotalSaleValue { get; init; }
+}
+
+/// <summary>A brand, manufacturer, classification or sub classification.</summary>
+public class DashboardGroup
+{
+    public int Id { get; init; }
+    public string Name { get; init; } = "";
+    public string? ParentName { get; init; }
+    public decimal SaleValue { get; init; }
+    public decimal PreviousSaleValue { get; init; }
 }
 
 public class TodayBranch
@@ -86,6 +102,7 @@ public class TodayPayment
 public class DashboardModule : IWebModule
 {
     private const int TimeoutSeconds = 120;
+    private const int Warehouse = 45;
     // Test, old and damage locations, which the dashboard leaves out.
     private static readonly int[] LeftOut = [91, 92, 97, 100, 103];
 
@@ -111,19 +128,48 @@ public class DashboardModule : IWebModule
         group.MapGet("/summary", async (DateOnly from, DateOnly to, int? branch, Database database, CancellationToken cancel) =>
         {
             await using var connection = database.Connect();
-            using var sets = await connection.QueryMultipleAsync(Procedure("USP_R_DASHBOARD", Filters(from, to, branch), cancel));
-            return new
+            List<DashboardDay> days;
+            List<DashboardBranch> branches;
+            List<DashboardCategory> categories;
+            await using (var sets = await connection.QueryMultipleAsync(Procedure("USP_R_DASHBOARD", Filters(from, to, branch), cancel)))
             {
-                days = (await sets.ReadAsync<DashboardDay>()).ToList(),
-                branches = (await sets.ReadAsync<DashboardBranch>()).ToList(),
-                categories = (await sets.ReadAsync<DashboardCategory>()).ToList()
-            };
+                days = (await sets.ReadAsync<DashboardDay>()).ToList();
+                branches = (await sets.ReadAsync<DashboardBranch>()).ToList();
+                categories = (await sets.ReadAsync<DashboardCategory>()).ToList();
+            }
+            // The first result has the days, for the warehouse alone too.
+            var warehouse = branch is null
+                ? (await connection.QueryAsync<DashboardDay>(Procedure("USP_R_DASHBOARD", Filters(from, to, Warehouse), cancel))).ToDictionary(day => day.SummaryDate)
+                : [];
+            foreach (var day in days.Where(_ => branch != Warehouse))
+            {
+                var own = warehouse.GetValueOrDefault(day.SummaryDate);
+                day.BranchPurchaseAvgCost = day.PurchaseAvgCost - (own?.PurchaseAvgCost ?? 0);
+                day.BranchPurchaseLatestCost = day.PurchaseLatestCost - (own?.PurchaseLatestCost ?? 0);
+            }
+            return new { days, branches, categories };
         });
 
-        group.MapGet("/items", async (DateOnly from, DateOnly to, int? branch, Database database, CancellationToken cancel) =>
+        group.MapGet("/items", async (DateOnly from, DateOnly to, int? branch, int top, Database database, CancellationToken cancel) =>
         {
             await using var connection = database.Connect();
-            return (await connection.QueryAsync<DashboardItem>(Procedure("USP_R_DASHBOARDITEMS", Filters(from, to, branch), cancel))).ToList();
+            var filters = new DynamicParameters(Filters(from, to, branch));
+            filters.Add("Top", Math.Clamp(top, 1, 1000));
+            var items = (await connection.QueryAsync<DashboardItem>(Procedure("USP_R_DASHBOARDITEMS", filters, cancel))).ToList();
+            return new { total = items.FirstOrDefault()?.TotalSaleValue ?? 0, items };
+        });
+
+        group.MapGet("/groups", async (DateOnly from, DateOnly to, int? branch, Database database, CancellationToken cancel) =>
+        {
+            await using var connection = database.Connect();
+            using var sets = await connection.QueryMultipleAsync(Procedure("USP_R_DASHBOARDGROUPS", Filters(from, to, branch), cancel));
+            return new
+            {
+                brands = (await sets.ReadAsync<DashboardGroup>()).ToList(),
+                manufacturers = (await sets.ReadAsync<DashboardGroup>()).ToList(),
+                classifications = (await sets.ReadAsync<DashboardGroup>()).ToList(),
+                subClassifications = (await sets.ReadAsync<DashboardGroup>()).ToList()
+            };
         });
 
         group.MapGet("/today", async (Database database, CancellationToken cancel) =>

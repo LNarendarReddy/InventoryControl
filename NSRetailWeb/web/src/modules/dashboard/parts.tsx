@@ -9,7 +9,7 @@ export const Progress = ({ label = 'Loading' }: { label?: string }) => (
   <div role="progressbar" aria-label={label} className="progress"><span /></div>
 )
 
-export interface TableView { head: string[]; rows: (string | number)[][] }
+export interface TableView { head: string[]; rows: (string | number)[][]; /** Totals, always in view below the rows. */ foot?: string[] }
 
 interface CardProps {
   id: string
@@ -51,7 +51,7 @@ export function Card({ id, title, note, table, actions, busy, className, childre
   )
 }
 
-function DataTable({ head, rows }: TableView) {
+function DataTable({ head, rows, foot }: TableView) {
   return (
     <div className={cn('overflow-auto', useExpanded() ? 'min-h-0 flex-1' : 'max-h-72')}>
       <table className="w-full text-xs tabular-nums">
@@ -59,16 +59,25 @@ function DataTable({ head, rows }: TableView) {
           <tr>{head.map((name, i) => <th key={name} className={cn('border-b px-2 py-1.5 font-medium', i ? 'text-right' : 'text-left')}>{name}</th>)}</tr>
         </thead>
         <tbody>
-          {rows.map((row) => (
-            <tr key={row[0]} className="border-b last:border-0">
+          {rows.map((row, index) => (
+            <tr key={index} className="border-b last:border-0">
               {row.map((value, i) => <td key={i} className={cn('px-2 py-1', i && 'text-right')}>{value}</td>)}
             </tr>
           ))}
         </tbody>
+        {foot && (
+          <tfoot className="sticky bottom-0 bg-card font-semibold">
+            <tr>{foot.map((value, i) => <td key={i} className={cn('border-t px-2 py-1.5', i && 'text-right')}>{value}</td>)}</tr>
+          </tfoot>
+        )}
       </table>
     </div>
   )
 }
+
+export const Total = ({ label = 'Total', value }: { label?: string; value: string }) => (
+  <p className="mt-2 flex justify-between gap-3 border-t pt-2 font-semibold"><span>{label}</span><span className="tabular-nums">{value}</span></p>
+)
 
 export interface TipRow { label: string; value: string; color?: string }
 interface Tip { x: number; y: number; title: string; rows: TipRow[] }

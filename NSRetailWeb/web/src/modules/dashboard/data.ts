@@ -9,6 +9,9 @@ export interface Day {
   previous: boolean
   purchaseAvgCost: number
   purchaseLatestCost: number
+  /** Stock entry made at the branches, without that of the warehouse. */
+  branchPurchaseAvgCost: number
+  branchPurchaseLatestCost: number
   dispatchAvgCost: number
   dispatchLatestCost: number
   saleAvgCost: number
@@ -34,6 +37,13 @@ export interface Branch {
 
 export interface Category { categoryId: number; categoryName: string; saleValue: number; previousSaleValue: number }
 export interface Item { itemId: number; skuCode: string | null; itemName: string | null; categoryName: string | null; saleQuantity: number; saleValue: number }
+/** The best selling items, and the sales of all items. */
+export interface ItemList { total: number; items: Item[] }
+export const itemCounts = [20, 50, 100, 200, 300, 500, 1000]
+
+/** A brand, manufacturer, classification or sub classification. */
+export interface Group { id: number; name: string; parentName: string | null; saleValue: number; previousSaleValue: number }
+export interface Groups { brands: Group[]; manufacturers: Group[]; classifications: Group[]; subClassifications: Group[] }
 export interface Summary { days: Day[]; branches: Branch[]; categories: Category[] }
 
 export interface Today {
@@ -86,8 +96,10 @@ const branchesQuery = { queryKey: ['dashboard', 'branches'], queryFn: () => getJ
 const query = ({ from, to }: Range, branch?: number) => `from=${from}&to=${to}${branch === undefined ? '' : `&branch=${branch}`}`
 const summaryQuery = (range: Range, branch?: number) =>
   ({ queryKey: ['dashboard', 'summary', range.from, range.to, branch ?? 'all'], queryFn: () => getJson<Summary>(`/dashboard/summary?${query(range, branch)}`), ...kept })
-const itemsQuery = (range: Range, branch?: number) =>
-  ({ queryKey: ['dashboard', 'items', range.from, range.to, branch ?? 'all'], queryFn: () => getJson<Item[]>(`/dashboard/items?${query(range, branch)}`), ...kept })
+const itemsQuery = (range: Range, branch?: number, top = itemCounts[0]) =>
+  ({ queryKey: ['dashboard', 'items', range.from, range.to, branch ?? 'all', top], queryFn: () => getJson<ItemList>(`/dashboard/items?${query(range, branch)}&top=${top}`), ...kept })
+const groupsQuery = (range: Range, branch?: number) =>
+  ({ queryKey: ['dashboard', 'groups', range.from, range.to, branch ?? 'all'], queryFn: () => getJson<Groups>(`/dashboard/groups?${query(range, branch)}`), ...kept })
 
 /** Loads the first view without depending on the page, so it is ready when the user comes back. */
 export async function preloadDashboard(client: QueryClient) {
@@ -96,6 +108,7 @@ export async function preloadDashboard(client: QueryClient) {
   const range = presetRange('month', status)
   void client.prefetchQuery(summaryQuery(range))
   void client.prefetchQuery(itemsQuery(range))
+  void client.prefetchQuery(groupsQuery(range))
 }
 
 const none: Range = { from: '', to: '' }
@@ -103,7 +116,8 @@ export const useStatus = () => useQuery(statusQuery)
 export const useBranches = () => useQuery(branchesQuery)
 /** The whole company, or one branch. */
 export const useSummary = (range?: Range, branch?: number) => useQuery({ ...summaryQuery(range ?? none, branch), enabled: !!range, placeholderData: keepPreviousData })
-export const useItems = (range?: Range, branch?: number) => useQuery({ ...itemsQuery(range ?? none, branch), enabled: !!range, placeholderData: keepPreviousData })
+export const useItems = (range: Range, branch: number | undefined, top: number) => useQuery({ ...itemsQuery(range, branch, top), placeholderData: keepPreviousData })
+export const useGroups = (range: Range, branch?: number) => useQuery({ ...groupsQuery(range, branch), placeholderData: keepPreviousData })
 
 const fiveMinutes = 5 * 60 * 1000
 export const useToday = () => useQuery({

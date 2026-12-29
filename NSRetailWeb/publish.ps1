@@ -32,7 +32,11 @@ $local = Get-Content (Join-Path $api 'appsettings.Local.json') -Raw | ConvertFro
 @{ PasswordCipher = $local.PasswordCipher } | ConvertTo-Json | Set-Content "$folder\password-cipher.json" -Encoding UTF8
 
 Copy-Item (Join-Path $PSScriptRoot 'deploy\*.ps1'), (Join-Path $PSScriptRoot 'deploy\DEPLOYMENT.md') $folder
-Copy-Item (Join-Path $scripts 'Migrations\20261228_Dashboard.sql') "$folder\sql\1-Dashboard.sql"
+# Only a first installation needs this script. Migration scripts are removed after they run on production.
+$dashboard = Join-Path $scripts 'Migrations\20261228_Dashboard.sql'
+if (Test-Path $dashboard) { Copy-Item $dashboard "$folder\sql\1-Dashboard.sql" }
+# Scripts of this release that are still to be run on production.
+Get-ChildItem (Join-Path $scripts 'Migrations') -Filter '*_Dashboard?*.sql' -ErrorAction SilentlyContinue | Copy-Item -Destination "$folder\sql"
 Copy-Item (Join-Path $scripts 'Jobs\NSRetail\DashboardData-01-Install.sql') "$folder\sql\2-DashboardJob-Install.sql"
 Copy-Item (Join-Path $scripts 'Jobs\NSRetail\DashboardData-02-RunNow.sql') "$folder\sql\3-DashboardJob-RunNow.sql"
 Copy-Item (Join-Path $scripts 'Jobs\NSRetail\DashboardData-03-Status.sql') "$folder\sql\4-DashboardJob-Status.sql"

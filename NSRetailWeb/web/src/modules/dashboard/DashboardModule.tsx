@@ -6,18 +6,18 @@ import { Input } from '@/components/ui/input'
 import { messageOf } from '@/lib/api'
 import { OptionPicker } from '@/modules/reports/OptionPicker'
 import type { ReportInput } from '@/modules/reports/types'
-import { preloadDashboard, presetRange, presets, useBranches, useStatus, useSummary, type Cost, type Preset, type Range } from './data'
+import { itemCounts, preloadDashboard, presetRange, presets, useBranches, useStatus, useSummary, type Cost, type Preset, type Range } from './data'
 import { ExpansionContext, useExpansion } from './expand'
 import { clock, fullDate } from './format'
 import { useOpenReport } from './open-report'
 import { Progress } from './parts'
 import {
-  Alerts, BranchShare, Categories, DailySales, DispatchVersusSales, Figures, PurchaseVersusSales, RankedBranches, TodaySales, TopItems,
+  Alerts, BranchShare, Categories, DailySales, DispatchVersusSales, Figures, PurchaseVersusSales, RankedBranches, SalesGroups, TodaySales, TopItems,
 } from './sections'
 import './dashboard.css'
 
 // Kept while the user works in other modules.
-let choice: { preset: Preset; custom?: Range; cost: Cost; branch?: number; expanded?: string } = { preset: 'month', cost: 'Avg' }
+let choice: { preset: Preset; custom?: Range; cost: Cost; branch?: number; top: number; expanded?: string } = { preset: 'month', cost: 'Avg', top: itemCounts[0] }
 
 const select = 'h-8 rounded-md border border-input bg-background px-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring'
 
@@ -27,7 +27,7 @@ export default function DashboardModule() {
   const client = useQueryClient()
   const status = useStatus()
   const openReport = useOpenReport()
-  const [{ preset, custom, cost, branch, expanded }, setChoice] = useState(choice)
+  const [{ preset, custom, cost, branch, top, expanded }, setChoice] = useState(choice)
   const [error, setError] = useState<string>()
 
   useEffect(() => { void preloadDashboard(client) }, [client])
@@ -118,7 +118,8 @@ export default function DashboardModule() {
             {own && <DispatchVersusSales {...own} />}
             {all ? <><Alerts {...all} /><RankedBranches {...all} /></> : !company.isError && waiting}
             {own && <Categories {...own} />}
-            <TopItems range={range} place={place} />
+            <TopItems range={range} place={place} top={top} onTop={(count) => change({ top: count })} />
+            <SalesGroups range={range} place={place} />
           </main>
         </ExpansionContext>
       </div>
