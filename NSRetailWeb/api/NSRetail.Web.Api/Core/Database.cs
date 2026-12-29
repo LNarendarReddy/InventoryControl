@@ -53,6 +53,26 @@ public class Database
         await using DbDataReader reader = await connection.ExecuteReaderAsync(new CommandDefinition(procedure, parameters,
             commandTimeout: ReportTimeoutSeconds, commandType: CommandType.StoredProcedure, cancellationToken: cancel));
 
+        var table = await ReadTableAsync(reader, cancel);
+        // An error raised after the first result set only surfaces when the rest is read.
+        while (await reader.NextResultAsync(cancel)) { }
+        return table;
+    }
+
+    /// <summary>Reads every result set of a procedure.</summary>
+    public static async Task<List<ResultTable>> ReadSetsAsync(SqlConnection connection, string procedure, object? parameters,
+        CancellationToken cancel, DbTransaction? transaction = null)
+    {
+        await using DbDataReader reader = await connection.ExecuteReaderAsync(new CommandDefinition(procedure, parameters, transaction,
+            ReportTimeoutSeconds, CommandType.StoredProcedure, cancellationToken: cancel));
+        var tables = new List<ResultTable>();
+        do tables.Add(await ReadTableAsync(reader, cancel));
+        while (await reader.NextResultAsync(cancel));
+        return tables;
+    }
+
+    private static async Task<ResultTable> ReadTableAsync(DbDataReader reader, CancellationToken cancel)
+    {
         var columns = Enumerable.Range(0, reader.FieldCount)
             .Select(i => new DataColumnInfo(reader.GetName(i), reader.GetFieldType(i))).ToList();
         var rows = new List<object?[]>();
@@ -62,8 +82,6 @@ public class Database
             reader.GetValues(values);
             rows.Add(Array.ConvertAll<object, object?>(values, value => value is DBNull ? null : value));
         }
-        // An error raised after the first result set only surfaces when the rest is read.
-        while (await reader.NextResultAsync(cancel)) { }
         return new ResultTable(columns, rows);
     }
 }

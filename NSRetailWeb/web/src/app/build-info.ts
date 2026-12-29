@@ -3,6 +3,31 @@ export const versionDate = '29-12-2026'
 /** Shown under Build info, newest first. */
 export const buildNotes = [
   {
+    version: '0.8.0',
+    notes: [
+      'New blue and navy design on every screen, with larger titles, one font and clear blue icons for the actions of a row.',
+      'Reports: on a wide screen the F3 options open beside the result, and a strip shows what the result covers.',
+      'Users and Roles: Edit access opens beside the list, so another user can be chosen from it.',
+    ],
+  },
+  {
+    version: '0.7.0',
+    notes: [
+      'New module Admin, with the screens of the Windows app: Branches, Counters, POS Release Management, Dealers, Mode Of Payment, Units Of Measurement, Tax, Printer Master, Sync Status, Clear test sales and Clear Procedure Cache.',
+      'It uses the same access rights. Every list can be sorted, filtered, grouped and exported to Excel.',
+      'Counters: payment gateways for each mode of payment, and Clear HDD SNo. Dealers: map and remove supplier items.',
+    ],
+  },
+  {
+    version: '0.6.0',
+    notes: [
+      'New module User Access, with the screens Users and Roles of the Windows app. It uses the same access rights.',
+      'Users: new, edit, delete, reset password, edit access and Excel. The list can be sorted, filtered and grouped like a report.',
+      'Roles: edit access, for the role alone or also for all its users.',
+      'Every module now has its menu on the left, like Reports. Entries that are not on the web yet are shown in grey.',
+    ],
+  },
+  {
     version: '0.5.5',
     notes: ['The web API is arranged in controllers and models. Nothing changes on the screens.'],
   },

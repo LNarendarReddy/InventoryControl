@@ -33,7 +33,7 @@ public static class ReportColumns
             hidden.Contains(column.Name) || column.Name.EndsWith("ID", StringComparison.Ordinal))).ToList();
     }
 
-    private static string TypeName(Type type) =>
+    public static string TypeName(Type type) =>
         type == typeof(DateTime) || type == typeof(DateOnly) ? "date"
         : type == typeof(TimeSpan) ? "time"
         : type == typeof(bool) ? "boolean"

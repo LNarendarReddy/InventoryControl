@@ -100,6 +100,17 @@ If it opens on the VM but not on the phone, see step 4.
 
 **New version:** extract the new zip and run `.\Install.ps1` with the same `-Folder` as the first time (`D:\NSRetailWeb` on the VM). It keeps the settings, checks the new version and returns to the earlier one if the check fails. Run the new files in `sql` first when the release has any, and `5-WebLogin.sql` again when it has new reports (no password is needed then).
 
+**Admin (from version 0.7.0):** run `20261229_Admin.sql` and then `5-WebLogin.sql` on the warehouse server before the update. Four things in Admin also use the cloud database: Sync Status, POS Release Management, Clear HDD SNo and Initiate Stock Counting. For these:
+
+1. On the server of the cloud database, open `6-CloudLogin.sql`, enter a new password of at least 14 characters at the top, run it, and close it **without saving**. It should say `NSRetail_Cloud: ready`.
+2. On the VM, after the update, run this with the cloud server address of the Windows app. It asks for `nsretail_web_cloud` and its password, and restarts only the web app.
+
+```powershell
+.\Set-CloudDatabase.ps1 -SqlServer 'address of the cloud server' -Folder 'D:\NSRetailWeb'
+```
+
+Without these two steps everything else works, and the four show a message that the cloud database is not set up.
+
 **New certificate:** the current one ends on 26 February 2027. The web app and the mobile API both need the new one. Run `.\Uninstall.ps1` and then step 3 again with the new certificate.
 
 **Restart:** `Restart-Service NSRetailWeb`

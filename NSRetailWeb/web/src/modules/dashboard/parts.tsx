@@ -28,17 +28,17 @@ export function Card({ id, title, note, table, actions, busy, className, childre
   const [asTable, setAsTable] = useState(false)
   const { expanded, hidden } = useSection(id)
   return (
-    <section className={cn('flex min-w-0 flex-col rounded-xl border bg-card p-4', className, hidden && 'hidden', expanded && 'expanded min-h-0 flex-1')}>
+    <section className={cn('flex min-w-0 flex-col rounded-lg border bg-card p-3 md:p-4 xl:col-span-5', className, hidden && 'hidden', expanded && 'expanded min-h-0 flex-1')}>
       <div className="mb-3 flex flex-wrap items-start gap-x-3 gap-y-1">
         <div className="min-w-0 flex-1">
-          <h2 className={cn('font-semibold', expanded && 'text-lg')}>{title}</h2>
-          {note && <p className="text-xs text-muted-foreground">{note}</p>}
+          <h2 className={cn('type-card', expanded && 'type-section')}>{title}</h2>
+          {note && <p className="mt-0.5 text-xs text-muted-foreground">{note}</p>}
         </div>
         {actions}
         {table && (
           <button type="button" aria-pressed={asTable} onClick={() => setAsTable(!asTable)}
-            className="flex items-center gap-1 rounded px-1.5 py-1 text-xs text-muted-foreground outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring">
-            <Table2 className="size-3.5" /> {asTable ? 'Chart' : 'Table'}
+            className="flex items-center min-h-9 gap-1.5 rounded-md px-2 font-medium text-muted-foreground hover:bg-accent hover:text-foreground">
+            <Table2 className="size-4" /> {asTable ? 'Chart' : 'Table'}
           </button>
         )}
         <ExpandButton id={id} title={title} />
@@ -53,21 +53,21 @@ export function Card({ id, title, note, table, actions, busy, className, childre
 
 function DataTable({ head, rows, foot }: TableView) {
   return (
-    <div className={cn('overflow-auto', useExpanded() ? 'min-h-0 flex-1' : 'max-h-72')}>
-      <table className="w-full text-xs tabular-nums">
-        <thead className="sticky top-0 bg-card">
-          <tr>{head.map((name, i) => <th key={name} className={cn('border-b px-2 py-1.5 font-medium', i ? 'text-right' : 'text-left')}>{name}</th>)}</tr>
+    <div className={cn('overflow-auto rounded-md border', useExpanded() ? 'min-h-0 flex-1' : 'max-h-72')}>
+      <table className="data-table">
+        <thead>
+          <tr>{head.map((name, i) => <th key={name} className={cn(i > 0 && 'text-right')}>{name}</th>)}</tr>
         </thead>
         <tbody>
           {rows.map((row, index) => (
-            <tr key={index} className="border-b last:border-0">
-              {row.map((value, i) => <td key={i} className={cn('px-2 py-1', i && 'text-right')}>{value}</td>)}
+            <tr key={index}>
+              {row.map((value, i) => <td key={i} className={cn(i > 0 && 'text-right')}>{value}</td>)}
             </tr>
           ))}
         </tbody>
         {foot && (
-          <tfoot className="sticky bottom-0 bg-card font-semibold">
-            <tr>{foot.map((value, i) => <td key={i} className={cn('border-t px-2 py-1.5', i && 'text-right')}>{value}</td>)}</tr>
+          <tfoot>
+            <tr>{foot.map((value, i) => <td key={i} className={cn(i > 0 && 'text-right')}>{value}</td>)}</tr>
           </tfoot>
         )}
       </table>
@@ -76,7 +76,7 @@ function DataTable({ head, rows, foot }: TableView) {
 }
 
 export const Total = ({ label = 'Total', value }: { label?: string; value: string }) => (
-  <p className="mt-2 flex justify-between gap-3 border-t pt-2 font-semibold"><span>{label}</span><span className="tabular-nums">{value}</span></p>
+  <p className="mt-2 flex justify-between gap-3 border-t pt-2 font-bold"><span>{label}</span><span className="tabular-nums">{value}</span></p>
 )
 
 export interface TipRow { label: string; value: string; color?: string }
@@ -105,12 +105,12 @@ function TipBox({ x, y, title, rows }: Tip) {
   const left = x + 14 + size.width > window.innerWidth ? x - 14 - size.width : x + 14
   const top = Math.min(Math.max(8, y - size.height / 2), window.innerHeight - size.height - 8)
   return (
-    <div ref={box} role="tooltip" className="pointer-events-none fixed z-50 rounded-md border bg-popover px-3 py-2 text-xs shadow-lg" style={{ left: Math.max(8, left), top }}>
+    <div ref={box} role="tooltip" className="pointer-events-none fixed z-50 rounded-md border bg-popover px-3 py-2 text-xs shadow-menu" style={{ left: Math.max(8, left), top }}>
       <p className="mb-1 text-muted-foreground">{title}</p>
       {rows.map((row) => (
         <p key={row.label} className="flex items-center gap-2 whitespace-nowrap">
           {row.color && <span className="h-0.5 w-3 rounded" style={{ background: row.color }} />}
-          <span className="font-semibold tabular-nums">{row.value}</span>
+          <span className="font-bold tabular-nums">{row.value}</span>
           <span className="text-muted-foreground">{row.label}</span>
         </p>
       ))}
@@ -132,7 +132,7 @@ export function useSize() {
 export const Legend = ({ items }: { items: { name: string; color: string }[] }) => (
   <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
     {items.map(({ name, color }) => (
-      <li key={name} className="flex items-center gap-1.5"><span className="size-2.5 rounded-[3px]" style={{ background: color }} />{name}</li>
+      <li key={name} className="flex items-center gap-1.5"><span className="size-2.5 rounded-sm" style={{ background: color }} />{name}</li>
     ))}
   </ul>
 )

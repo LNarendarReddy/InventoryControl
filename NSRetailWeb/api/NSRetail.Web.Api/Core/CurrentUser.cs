@@ -23,7 +23,8 @@ public class CurrentUser(IHttpContextAccessor accessor)
 /// <summary>Reads the same access list as AccessUtility in the Windows app.</summary>
 public class AccessService(Database database, IMemoryCache cache)
 {
-    private static string Key(int userId) => $"access:{userId}";
+    private int generation;
+    private string Key(int userId) => $"access:{generation}:{userId}";
 
     /// <returns>The user's access keys, or null when the user no longer exists.</returns>
     public Task<HashSet<string>?> GetAsync(int userId) => cache.GetOrCreateAsync(Key(userId), async entry =>
@@ -38,6 +39,7 @@ public class AccessService(Database database, IMemoryCache cache)
     });
 
     public void Forget(int userId) => cache.Remove(Key(userId));
+    public void ForgetAll() => Interlocked.Increment(ref generation);
 
     /// <summary>An empty key means everyone may see it. A key without an action means View.</summary>
     public static bool Has(HashSet<string> access, string? key) =>

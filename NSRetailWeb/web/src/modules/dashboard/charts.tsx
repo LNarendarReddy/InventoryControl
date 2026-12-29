@@ -1,4 +1,4 @@
-import { useState, type KeyboardEvent, type PointerEvent } from 'react'
+import { useId, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { useExpanded } from './expand'
 import { axisRupees, percent, shortRupees } from './format'
 import { useSize, useTip, type TipRow } from './parts'
@@ -6,7 +6,7 @@ import { useSize, useTip, type TipRow } from './parts'
 export interface Point { key: string; label: string; title: string; values: number[] }
 export interface Series { name: string; color: string }
 
-const pad = { top: 10, right: 8, bottom: 22, left: 62 }
+const pad = { top: 10, right: 8, bottom: 24, left: 66 }
 
 function niceTicks(max: number) {
   if (max <= 0) return [0, 1]
@@ -35,12 +35,13 @@ export function TimeChart({ kind, points, series, label, format, axis = axisRupe
 
   const ticks = niceTicks(Math.max(0, ...points.flatMap((point) => point.values)))
   const top = ticks[ticks.length - 1]
+  const fill = useId()
   const plotWidth = Math.max(0, width - pad.left - pad.right)
   const plotHeight = height - pad.top - pad.bottom
   const slot = plotWidth / Math.max(1, points.length)
   const x = (index: number) => pad.left + slot * (index + 0.5)
   const y = (value: number) => pad.top + plotHeight * (1 - Math.max(0, value) / top)
-  const every = Math.max(1, Math.ceil(points.length / Math.max(1, Math.floor(plotWidth / 58))))
+  const every = Math.max(1, Math.ceil(points.length / Math.max(1, Math.floor(plotWidth / 64))))
   const bar = Math.min(expanded ? 36 : 24, Math.max(1.5, (slot * 0.72 - 2) / series.length))
 
   const pick = (index: number, at: { clientX: number; clientY: number } | Element) => {
@@ -70,19 +71,19 @@ export function TimeChart({ kind, points, series, label, format, axis = axisRupe
       {width > 0 && points.length > 0 && (
         <svg
           width={width} height={height} role="img" aria-label={label} tabIndex={0}
-          className={`block rounded outline-none focus-visible:ring-2 focus-visible:ring-ring ${onOpen ? 'cursor-pointer' : ''}`}
+          className={`focus-inset block rounded-sm ${onOpen ? 'cursor-pointer' : ''}`}
           onPointerMove={(event: PointerEvent<SVGSVGElement>) => pick(indexAt(event), event)}
           onPointerLeave={leave} onBlur={leave} onKeyDown={onKey}
           onClick={(event) => onOpen?.(points[indexAt(event)])}
         >
           {ticks.map((tick) => (
             <g key={tick}>
-              <line x1={pad.left} x2={width - pad.right} y1={y(tick)} y2={y(tick)} stroke="var(--border)" strokeWidth={1} />
-              <text x={pad.left - 8} y={y(tick) + 4} textAnchor="end" className="fill-muted-foreground text-[11px] tabular-nums">{axis(tick)}</text>
+              <line x1={pad.left} x2={width - pad.right} y1={y(tick)} y2={y(tick)} stroke="var(--chart-grid)" strokeWidth={1} />
+              <text x={pad.left - 8} y={y(tick) + 4} textAnchor="end" className="fill-muted-foreground text-xs tabular-nums">{axis(tick)}</text>
             </g>
           ))}
           {active !== undefined && (kind === 'columns'
-            ? <rect x={x(active) - slot / 2} y={pad.top} width={slot} height={plotHeight} fill="var(--accent)" opacity={0.6} />
+            ? <rect x={x(active) - slot / 2} y={pad.top} width={slot} height={plotHeight} fill="var(--accent)" opacity={0.8} />
             : <line x1={x(active)} x2={x(active)} y1={pad.top} y2={base} stroke="var(--muted-foreground)" strokeWidth={1} />)}
           {kind === 'columns' && points.map((point, i) => point.values.map((value, s) => {
             const tall = base - y(value)
@@ -95,15 +96,18 @@ export function TimeChart({ kind, points, series, label, format, axis = axisRupe
           }))}
           {kind === 'line' && (
             <>
-              <path d={`${line}L${x(points.length - 1)},${base}L${x(0)},${base}Z`} fill={series[0].color} opacity={0.1} />
+              <linearGradient id={fill} x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stopColor={series[0].color} stopOpacity={0.16} /><stop offset="1" stopColor={series[0].color} stopOpacity={0} />
+              </linearGradient>
+              <path d={`${line}L${x(points.length - 1)},${base}L${x(0)},${base}Z`} fill={`url(#${fill})`} />
               <path d={line} fill="none" stroke={series[0].color} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
-              {(active !== undefined || points.length === 1) && (
-                <circle cx={x(active ?? 0)} cy={y(points[active ?? 0].values[0])} r={5} fill={series[0].color} stroke="var(--card)" strokeWidth={2} />
-              )}
+              {points.map((point, i) => (slot >= 12 || i === active) && (
+                <circle key={point.key} cx={x(i)} cy={y(point.values[0])} r={i === active ? 5 : 3} fill={i === active ? series[0].color : 'var(--card)'} stroke={i === active ? 'var(--card)' : series[0].color} strokeWidth={2} />
+              ))}
             </>
           )}
           {points.map((point, i) => i % every === 0 && (
-            <text key={point.key} x={x(i)} y={height - 5} textAnchor="middle" className="fill-muted-foreground text-[11px]">{point.label}</text>
+            <text key={point.key} x={x(i)} y={height - 5} textAnchor="middle" className="fill-muted-foreground text-xs">{point.label}</text>
           ))}
         </svg>
       )}
@@ -146,11 +150,11 @@ export function Donut({ slices, total, center, active, onActive, onOpen }: {
               onClick={() => slice.id !== null && onOpen(slice)}>
               <path d={`M${at(outer, start)}A${outer},${outer} 0 ${large} 1 ${at(outer, end)}L${at(inner, end)}A${inner},${inner} 0 ${large} 0 ${at(inner, start)}Z`}
                 fill={slice.color} stroke="var(--card)" strokeWidth={2} />
-              {share > 0.018 && <text x={textX} y={textY + 4} textAnchor="middle" fill={slice.ink} className="text-[11px] font-medium">{slice.mark ?? (slice.id === null ? 'Others' : i + 1)}</text>}
+              {share > 0.018 && <text x={textX} y={textY + 4} textAnchor="middle" fill={slice.ink} className="text-xs font-semibold">{slice.mark ?? (slice.id === null ? 'Others' : i + 1)}</text>}
             </g>
           )
         })}
-        <text x={size / 2} y={size / 2} textAnchor="middle" className="fill-foreground text-lg font-semibold">{shortRupees(total)}</text>
+        <text x={size / 2} y={size / 2} textAnchor="middle" className="fill-foreground text-xl font-bold">{shortRupees(total)}</text>
         <text x={size / 2} y={size / 2 + 18} textAnchor="middle" className="fill-muted-foreground text-xs">{center}</text>
       </svg>
       {node}

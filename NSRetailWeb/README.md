@@ -43,6 +43,25 @@ The first page after sign-in, for users who can open the Purchases, Store Stock 
 - It always reads the main database, whichever financial year is selected.
 - Branches, days and categories open the Sales report. A row in "Stock received and sales by branch" opens the Stock Register, which can take over 30 seconds for a month.
 
+## User Access
+
+Users and Roles, as `frmUserList`, `frmUser`, `frmRoleList` and `frmAccessList` in the Windows app, with the same stored procedures and access keys (`UserAccessKeys.cs`). It always uses the main database.
+
+- Deleting makes a user in-active. A new role replaces the access of the user.
+- Changes of rights and deleted users count at once in the web app. A signed-in Windows app sees them at its next refresh.
+- Different from the Windows app: Reset Password needs the right to edit users, nobody can delete the own user, editing also checks that the user name is unique, and the stored password is never sent to the browser.
+- The web SQL login needs the procedures listed for NSRetail in `deploy/WebLogin.sql`.
+
+## Admin
+
+All screens of the Admin tab of the Windows app, with the same stored procedures and access keys (`AdminKeys.cs`). It always uses the main database. The simple lists share `ListPage` and `MasterForm`.
+
+- Sync Status, POS Release Management, Clear HDD SNo and the second half of Initiate Stock Counting use the cloud database (`ConnectionStrings:Cloud`, `CloudDatabase.cs`). Without that setting only these show a message.
+- Gateway passwords are never sent to the browser. An empty password keeps the stored one.
+- Different from the Windows app: Initiate Stock Counting and the stock dispatch status need the right to edit branches, names are also checked for duplicates, a printer name is typed because a web page cannot read the printers, and Clear Procedure Cache clears only the NSRetail database (`USP_P_CLEARPROCEDURECACHE`).
+- Process WH Dispatch is left out, because its button does nothing in the Windows app.
+- A sync status is deleted by location number, as in the Windows app. A branch and a counter can have the same number, and then both are deleted.
+
 ## Add a report
 
 1. Add a class in `Modules/Reports/Definitions`, based on `Report`. List its filters, F3 options and column titles, and call its stored procedure. Use `Sales.cs` as the example, and the id of its entry in `ReportMenu.json`. Base a transaction report on `TransactionReport`, as `Purchases.cs` does. For a list such as suppliers or a report mode, use the filter kind `Choice` (one entry) or `Choices` (any number) and return its entries from `OptionsAsync`.
@@ -52,14 +71,15 @@ The screen, totals, layout, grouping and Excel export need no new code.
 
 ## Add a module
 
+1. Menu: the left menu of every module is in `Core/ModuleMenus.json`, with the access keys of the Windows ribbon. Add the id of a finished screen to `Available` in `Core/ModuleMenus.cs`.
 1. API: add `Controllers/<Module>Controller.cs`, based on `SignedInController`, with `[Route("api/<module>")]` and `[RequireModule("<id>", "<title>")]`. The id is in `Core/ModuleAccess.cs`. Put its classes in `Models`, its work in `Modules/<Module>/<Module>Service.cs`, and list the service in `Program.cs`.
-2. Web: add `src/modules/<id>` and list it in `src/app/modules.ts`. Its tab in the header then opens.
+1. Web: add `src/modules/<id>` with a `ModulePage` that returns the page of each entry, as `user-access`, and list it in `src/app/modules.ts` in place of the one from `other-modules.tsx`.
 
 For each release, update the version in `web/package.json`, and the date and notes in `web/src/app/build-info.ts`.
 
-## Status on 28-12-2026
+## Status on 29-12-2026
 
-Working: the dashboard, Stock As On Date and Stock Register (Warehouse, Branch, Damage & Wastage) and all ten Transaction Reports. The other reports are in the menu and point to the Windows app.
+Working: Admin, User Access (Users and Roles), the dashboard, Stock As On Date and Stock Register (Warehouse, Branch, Damage & Wastage) and all ten Transaction Reports. The other reports are in the menu and point to the Windows app.
 
 Compared with the stored procedures on the local database, not with the Windows screens:
 

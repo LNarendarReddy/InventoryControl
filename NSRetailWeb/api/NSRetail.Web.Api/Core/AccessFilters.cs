@@ -31,3 +31,17 @@ public class RequireModuleAttribute(string moduleId, string title) : Attribute, 
         if (!ModuleAccess.CanOpen(moduleId, access!)) throw new UserException($"You do not have access to {title}.", 403);
     }
 }
+
+/// <summary>Refuses a request when the user does not have this access key, such as the one of a button. It runs after RequireModule.</summary>
+[AttributeUsage(AttributeTargets.Class | AttributeTargets.Method, AllowMultiple = true)]
+public class RequireAccessAttribute(string accessKey) : Attribute, IAsyncAuthorizationFilter, IOrderedFilter
+{
+    public int Order => 2;
+
+    public async Task OnAuthorizationAsync(AuthorizationFilterContext context)
+    {
+        var services = context.HttpContext.RequestServices;
+        var access = await services.GetRequiredService<AccessService>().GetAsync(services.GetRequiredService<CurrentUser>().UserId);
+        if (!AccessService.Has(access!, accessKey)) throw new UserException("You do not have access to do this.", 403);
+    }
+}

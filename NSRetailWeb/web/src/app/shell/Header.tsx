@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { CalendarRange, Info, KeyRound, LogOut, Menu, Moon, RefreshCw, Store, Sun, type LucideIcon } from 'lucide-react'
+import { CalendarRange, Info, KeyRound, LogOut, Menu, Moon, RefreshCw, Sun, type LucideIcon } from 'lucide-react'
 import { useState, type ComponentProps } from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router'
 import { buildNotes } from '@/app/build-info'
@@ -7,6 +7,7 @@ import { ChangePasswordForm } from '@/app/ChangePassword'
 import { webModules } from '@/app/modules'
 import type { Session } from '@/app/session'
 import { toggleTheme, useTheme } from '@/app/theme'
+import { Brand } from '@/components/Brand'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator,
@@ -63,14 +64,14 @@ export function Header({ session, refreshing, onRefresh, onSignedOut, onError }:
   )
 
   return (
-    <header className="flex h-13 shrink-0 items-stretch gap-1 bg-chrome px-3 text-chrome-foreground">
+    <header className="on-chrome flex h-14 shrink-0 items-stretch gap-1 px-4 md:px-6">
       {/* Phones and small screens: one menu instead of the module links and the buttons. */}
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <button
             type="button"
             aria-label="Menu"
-            className="-ml-3 grid w-13 shrink-0 place-items-center outline-none hover:bg-chrome-active focus-visible:bg-chrome-active data-[state=open]:bg-chrome-active lg:hidden"
+            className="focus-inset -ml-4 grid w-13 shrink-0 place-items-center hover:bg-chrome-hover data-[state=open]:bg-chrome-hover lg:hidden"
           >
             <Menu className="size-6" />
           </button>
@@ -81,7 +82,7 @@ export function Header({ session, refreshing, onRefresh, onSignedOut, onError }:
               key={id}
               disabled={!webModules[id]}
               onSelect={() => navigate(`/${id}`)}
-              className={cn('py-2.5 text-[15px]', pathname.split('/')[1] === id && 'bg-accent font-semibold')}
+              className={cn('py-3', pathname.split('/')[1] === id && 'bg-selected font-bold text-selected-foreground focus:bg-selected-hover')}
             >
               {title}
               {!webModules[id] && <span className="ml-auto text-xs">Not on the web yet</span>}
@@ -98,17 +99,14 @@ export function Header({ session, refreshing, onRefresh, onSignedOut, onError }:
           <MenuAction icon={LogOut} label="Log out" onSelect={signOut} />
         </DropdownMenuContent>
       </DropdownMenu>
-      <div className="mr-3 flex shrink-0 items-center gap-2 text-[15px] font-semibold">
-        <span className="grid size-7 place-items-center rounded-md bg-[oklch(0.55_0.21_27)] text-white"><Store className="size-4" /></span>
-        <span>Victory Bazars</span>
-      </div>
+      <Brand className="mr-4 lg:max-xl:mr-1 lg:max-xl:[&>span:last-child]:sr-only" />
       <nav aria-label="Modules" className="flex min-w-0 flex-1 items-stretch overflow-x-auto max-lg:hidden">
         {session.modules.map(({ id, title }) => webModules[id] ? (
           <NavLink
             key={id}
             to={`/${id}`}
-            className={({ isActive }) => cn('flex items-center border-b-2 border-transparent px-3 whitespace-nowrap hover:bg-chrome-active',
-              isActive && 'border-chrome-foreground bg-chrome-active font-medium')}
+            className={({ isActive }) => cn('focus-inset type-nav flex items-center border-y-4 border-transparent px-2.5 whitespace-nowrap text-chrome-muted hover:bg-chrome-hover hover:text-chrome-foreground 2xl:px-4',
+              isActive && 'border-b-chrome-line font-bold text-chrome-foreground')}
           >
             {title}
           </NavLink>
@@ -117,7 +115,7 @@ export function Header({ session, refreshing, onRefresh, onSignedOut, onError }:
             key={id}
             aria-disabled="true"
             title={`${title} is not on the web yet. Use the Windows app.`}
-            className="flex cursor-default items-center border-b-2 border-transparent px-3 whitespace-nowrap text-chrome-muted/70"
+            className="type-nav flex cursor-default items-center border-y-4 border-transparent px-2.5 whitespace-nowrap text-chrome-muted/70 2xl:px-4"
           >
             {title}
           </span>
@@ -144,7 +142,7 @@ export function Header({ session, refreshing, onRefresh, onSignedOut, onError }:
           <div className="max-h-[60vh] overflow-y-auto">
             {buildNotes.map(({ version, notes }) => (
               <section key={version} className="mb-4">
-                <h3 className="mb-1 font-semibold">v{version}</h3>
+                <h3 className="mb-1 font-bold">v{version}</h3>
                 <ul className="list-disc space-y-1 pl-5">{notes.map((note) => <li key={note}>{note}</li>)}</ul>
               </section>
             ))}
@@ -168,14 +166,14 @@ function Action({ icon: Icon, label, spin, ...props }: { icon: LucideIcon; label
       aria-label={label}
       title={label}
       {...props}
-      className="flex h-full flex-col items-center justify-center gap-0.5 px-2.5 text-[11px] whitespace-nowrap text-chrome-muted outline-none hover:bg-chrome-active hover:text-chrome-foreground focus-visible:bg-chrome-active disabled:opacity-60"
+      className="focus-inset flex h-full flex-col items-center justify-center gap-0.5 px-2 text-xs whitespace-nowrap text-chrome-muted hover:bg-chrome-hover hover:text-chrome-foreground data-[state=open]:bg-chrome-hover"
     >
-      <Icon className={cn('size-4', spin && 'animate-spin')} />
-      <span className="max-xl:hidden">{label}</span>
+      <Icon className={cn('size-4.5', spin && 'animate-spin')} />
+      <span className="max-[84rem]:hidden">{label}</span>
     </button>
   )
 }
 
 function MenuAction({ icon: Icon, label, ...props }: { icon: LucideIcon; label: string } & ComponentProps<typeof DropdownMenuItem>) {
-  return <DropdownMenuItem {...props} className="py-2.5 text-[15px]"><Icon />{label}</DropdownMenuItem>
+  return <DropdownMenuItem {...props} className="py-3"><Icon />{label}</DropdownMenuItem>
 }

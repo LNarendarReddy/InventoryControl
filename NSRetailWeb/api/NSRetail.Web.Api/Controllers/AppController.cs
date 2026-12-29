@@ -16,6 +16,11 @@ public class AppController(CurrentUser user, AccessService access, LookupService
             await ReadYearsAsync(), ModuleAccess.For(keys));
     }
 
+    /// <summary>The left menu of a module. That of Reports comes from ReportsController.</summary>
+    [HttpGet("menu/{moduleId}")]
+    public async Task<ActionResult<List<MenuItem>>> GetMenu(string moduleId, [FromServices] ModuleMenus menus) =>
+        menus.For(moduleId, (await access.GetAsync(user.UserId))!);
+
     [HttpPost("refresh")]
     public IActionResult Refresh()
     {

@@ -36,21 +36,21 @@ export function MultiSelect({ id, options, value, onChange, className }: Props) 
   return (
     <Popover onOpenChange={() => setSearch('')}>
       <PopoverTrigger asChild>
-        <Button id={id} type="button" variant="outline" size="sm" className={cn('justify-between font-normal', className)}>
+        <Button id={id} type="button" variant="outline" size="sm" className={cn('justify-between bg-field font-medium', className)}>
           <span className="truncate">{text}</span>
           <ChevronDown className="opacity-60" />
         </Button>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-72 p-2">
-        <Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search" aria-label="Search the list" className="mb-2 h-8" />
-        <label className="flex items-center gap-2 border-b px-1.5 pb-2">
+        <Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search" aria-label="Search the list" className="mb-2" />
+        <label className="flex items-center gap-2 border-b px-2 pb-2">
           <Checkbox checked={allShown ? true : someShown ? 'indeterminate' : false} disabled={shown.length === 0}
             onCheckedChange={() => set(shown.map((option) => option.id), !allShown)} />
           {search ? 'Select all shown' : 'Select all'}
         </label>
         <div className="max-h-72 overflow-y-auto pt-1">
           {shown.map((option) => (
-            <label key={option.id} className="flex items-center gap-2 rounded-sm px-1.5 py-1 hover:bg-accent">
+            <label key={option.id} className="flex items-center gap-2 rounded-sm px-2 py-1.5 hover:bg-accent">
               <Checkbox checked={ticked.has(option.id)} onCheckedChange={(on) => set([option.id], on === true)} />
               {option.name}
             </label>

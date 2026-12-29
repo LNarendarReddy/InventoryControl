@@ -1,6 +1,7 @@
 import { MultiSelect } from '@/components/MultiSelect'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Select } from '@/components/ui/select'
 import { cn } from '@/lib/utils'
 import { snapToPeriod } from './dates'
 import { ItemPicker } from './ItemPicker'
@@ -33,14 +34,13 @@ export function FilterFields({ definition, input, onChange, scope, stacked }: Pr
   const control = (filter: ReportFilter, id: string) => {
     switch (filter.kind) {
       case 'date':
-        return <Input id={id} type="date" className="h-8" value={input[filter.id as DateField] ?? ''} disabled={input.running}
+        return <Input id={id} type="date" value={input[filter.id as DateField] ?? ''} disabled={input.running}
           onChange={(event) => setDate(filter.id as DateField, event.target.value)} />
       case 'period':
         return (
-          <select id={id} value={input.periodicity} disabled={input.running} onChange={(event) => setPeriod(event.target.value)}
-            className="h-8 w-full rounded-md border border-input bg-card px-2 shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50">
+          <Select id={id} className="w-full" value={input.periodicity} disabled={input.running} onChange={(event) => setPeriod(event.target.value)}>
             {filter.periods.map((period) => <option key={period} value={period}>{periodTitles[period] ?? period}</option>)}
-          </select>
+          </Select>
         )
       case 'branches':
         return <MultiSelect id={id} className="w-full" options={branchesFor(definition, input)} value={input.branches} onChange={(branches) => onChange({ branches })} />
@@ -59,10 +59,10 @@ export function FilterFields({ definition, input, onChange, scope, stacked }: Pr
 
   return definition.filters.map((filter) => {
     const id = `${scope}-${filter.id}`
-    const width = filter.kind === 'date' || filter.kind === 'period' ? 'w-34' : 'w-40'
+    const width = filter.kind === 'date' || filter.kind === 'period' ? 'w-36' : 'w-44'
     return (
-      <div key={filter.id} className={cn('grid gap-1', stacked ? 'w-full' : width)}>
-        <Label htmlFor={id} className="text-xs text-muted-foreground">{filter.label}</Label>
+      <div key={filter.id} className={cn('grid grid-cols-[minmax(0,1fr)] gap-1', stacked ? 'w-full' : `${width} max-sm:w-[calc(50%-0.375rem)]`)}>
+        <Label htmlFor={id}>{filter.label}</Label>
         {control(filter, id)}
       </div>
     )

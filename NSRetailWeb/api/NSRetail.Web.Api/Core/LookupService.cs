@@ -17,6 +17,9 @@ public class LookupService(Database database, IMemoryCache cache)
     public Task<List<Category>> CategoriesAsync(string? db) => ReadAsync("categories", db, "USP_R_CATEGORY", null,
         row => new Category((int)row.CATEGORYID, (string)row.CATEGORYNAME));
 
+    public Task<List<SubCategory>> SubCategoriesAsync(string? db) => ReadAsync("subcategories", db, "USP_R_SUBCATEGORY", null,
+        row => new SubCategory((int)row.SUBCATEGORYID, (string)row.SUBCATEGORYNAME, (int)row.CATEGORYID));
+
     public Task<List<Supplier>> SuppliersAsync(string? db) => ReadAsync("suppliers", db, "USP_R_DEALER", null,
         row => new Supplier((int)row.DEALERID, (string?)row.DEALERNAME ?? ""));
 

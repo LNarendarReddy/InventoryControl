@@ -3,89 +3,285 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* The design system of the web app. The values are those of NSRetailWeb/UI-STYLE-SPEC.md, for the light and the dark look.
+   Screens use these tokens through the shared components and never a colour of their own. */
+
+/* Instrument Sans has no rupee sign, so that one comes from the next font of the list. */
+@font-face {
+  font-family: 'Instrument Sans'; font-style: normal; font-display: swap; font-weight: 400 700;
+  src: url('./fonts/instrument-sans-latin-ext-wght-normal.woff2') format('woff2');
+  unicode-range: U+100-107, U+10A-113, U+116-11B, U+11E-123, U+126-127, U+12A-12B, U+12E-130, U+132-133, U+136-137, U+139-13E, U+141-148, U+14A-14D, U+150-151, U+154-15B, U+15E-161, U+164-165, U+16A-17E, U+1CD-1CE, U+218-21B, U+237, U+2C7, U+2DD, U+1E80-1E85, U+1E9E, U+1EF2-1EF3;
+}
+@font-face {
+  font-family: 'Instrument Sans'; font-style: normal; font-display: swap; font-weight: 400 700;
+  src: url('./fonts/instrument-sans-extra-wght-normal.woff2') format('woff2');
+  unicode-range: U+2D8-2D9, U+2DB, U+302, U+306-307, U+30A-30C, U+312, U+326-328, U+2030, U+2190, U+2192, U+2194-2199;
+}
+@font-face {
+  font-family: 'Instrument Sans'; font-style: normal; font-display: swap; font-weight: 400 700;
+  src: url('./fonts/instrument-sans-latin-wght-normal.woff2') format('woff2');
+  unicode-range: U+20-7E, U+A0-A3, U+A5, U+A7-AB, U+AE-B0, U+B4, U+B6-B8, U+BA-BB, U+BF-FF, U+131, U+152-153, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2039-203A, U+20AC, U+2122, U+2191, U+2193, U+2212;
+}
+
 :root {
-  --radius: 0.4rem;
   color-scheme: light;
-  --background: oklch(0.985 0.003 240);
-  --foreground: oklch(0.24 0.02 250);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.24 0.02 250);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.24 0.02 250);
-  --primary: oklch(0.5 0.12 245);
-  --primary-foreground: oklch(0.99 0 0);
-  --secondary: oklch(0.955 0.006 245);
-  --secondary-foreground: oklch(0.28 0.02 250);
-  --muted: oklch(0.96 0.005 245);
-  --muted-foreground: oklch(0.49 0.02 250);
-  --accent: oklch(0.94 0.02 245);
-  --accent-foreground: oklch(0.28 0.05 248);
-  --destructive: oklch(0.55 0.21 27);
-  --border: oklch(0.905 0.007 247);
-  --input: oklch(0.87 0.009 247);
-  --ring: oklch(0.6 0.12 245);
-  --chrome: oklch(0.25 0.018 252);
-  --chrome-foreground: oklch(0.95 0.005 247);
-  --chrome-muted: oklch(0.76 0.012 247);
-  --chrome-active: oklch(0.35 0.03 250);
+
+  /* Surfaces. */
+  --background: #edf4fa; /* Workspace. */
+  --sidebar: #f5f9fd;
+  --card: #ffffff;
+  --popover: #ffffff;
+  --field: #ffffff;
+  --muted: #f0f5fa; /* Read-only fields, group rows, tracks. */
+  --secondary: #e6edf5; /* Table headers and totals. */
+  --scope: #dceaf8; /* What the shown report covers. */
+  --overlay: rgb(13 24 38 / 45%);
+
+  /* Text and lines. Border is for separators, input for the edge of a control. */
+  --foreground: #101c2c;
+  --muted-foreground: #526276;
+  --border: #c5d2e1;
+  --input: #7f91a8;
+
+  /* Interaction. */
+  --accent: #e8f1fb; /* Hover. */
+  --selected: #cce2fc;
+  --selected-hover: #bbd8fa;
+  --selected-foreground: #124a91;
+  --primary: #0757c8;
+  --primary-hover: #0649ac;
+  --primary-pressed: #053e94;
+  --primary-foreground: #ffffff;
+  --ring: #1466d8; /* Focus and links. */
+  --disabled: #e8edf3;
+  --disabled-foreground: #5b697a;
+
+  /* Status. Always with an icon or a text. */
+  --destructive: #b51f2e;
+  --destructive-tint: #fdecef;
+  --warning: #815210;
+  --warning-tint: #fff3d9;
+  --success: #1b6b39;
+  --success-tint: #e9f7ee;
+
+  /* Header and status bar. */
+  --chrome: #142436;
+  --chrome-foreground: #f4f7fb;
+  --chrome-muted: #c2cfde;
+  --chrome-hover: #20364d;
+  --chrome-line: #258cf4;
+  --brand: oklch(0.55 0.21 27);
+  --brand-foreground: #ffffff;
+
+  /* The strip with today's sales. */
+  --live-from: #0b1d36;
+  --live-to: #113663;
+  --live-band: #1a4270; /* Table header in the strip. */
+  --live-foreground: #f7faff;
+  --live-muted: #dce9f9;
+  --live-line: rgb(165 189 217 / 45%);
+  --live-badge: #10354a;
+  --live-badge-foreground: #8deb6a;
+
+  /* Charts. */
+  --series-1: #1466d8;
+  --series-2: #a74f12;
+  --chart-grid: #d9e3ef;
+  --others: #c5d2e1;
+  --ink-light: #ffffff; /* Text on a dark mark, and on a light one. */
+  --ink-dark: #101c2c;
+  --near-ink: #101c2c;
+  --much-more: #1b64be;
+  --more: #9dc8f7;
+  --near: #e6edf5;
+  --less: #f6bdb8;
+  --much-less: #c93334;
+  /* Ranks: a darker slice sold more. The first five need light text. */
+  --rank-1: #1757ac;
+  --rank-2: #1b64be;
+  --rank-3: #2370cd;
+  --rank-4: #257de0;
+  --rank-5: #338ced;
+  --rank-6: #519ced;
+  --rank-7: #6aabf1;
+  --rank-8: #84b9f3;
+  --rank-9: #9dc8f7;
+  --rank-10: #b6d5f8;
 }
 
 .dark {
   color-scheme: dark;
-  --background: oklch(0.2 0.012 252);
-  --foreground: oklch(0.92 0.006 247);
-  --card: oklch(0.235 0.013 252);
-  --card-foreground: oklch(0.92 0.006 247);
-  --popover: oklch(0.26 0.014 252);
-  --popover-foreground: oklch(0.92 0.006 247);
-  --primary: oklch(0.7 0.11 240);
-  --primary-foreground: oklch(0.18 0.02 250);
-  --secondary: oklch(0.3 0.014 252);
-  --secondary-foreground: oklch(0.92 0.006 247);
-  --muted: oklch(0.275 0.013 252);
-  --muted-foreground: oklch(0.71 0.014 250);
-  --accent: oklch(0.33 0.03 248);
-  --accent-foreground: oklch(0.95 0.01 247);
-  --destructive: oklch(0.7 0.17 25);
-  --border: oklch(0.335 0.014 252);
-  --input: oklch(0.39 0.016 252);
-  --ring: oklch(0.62 0.1 240);
-  --chrome: oklch(0.16 0.012 252);
+  --background: #111923;
+  --sidebar: #141e2a;
+  --card: #182332;
+  --popover: #202d3d;
+  --field: #111b28;
+  --muted: #202d3d;
+  --secondary: #243245;
+  --scope: #21344b;
+  --overlay: rgb(0 0 0 / 60%);
+
+  --foreground: #edf3fb;
+  --muted-foreground: #a4b3c7;
+  --border: #35465b;
+  --input: #667c96;
+
+  --accent: #213145;
+  --selected: #243f60;
+  --selected-hover: #2c4b70;
+  --selected-foreground: #bbd9ff;
+  --primary: #75b2ff;
+  --primary-hover: #96c5ff;
+  --primary-pressed: #63a4f2;
+  --primary-foreground: #0a192c;
+  --ring: #75b2ff;
+  --disabled: #263242;
+  --disabled-foreground: #9babbf;
+
+  --destructive: #ff9aa3;
+  --destructive-tint: #442631;
+  --warning: #f7cb76;
+  --warning-tint: #35291a;
+  --success: #83e0a7;
+  --success-tint: #1c382c;
+
+  --chrome: #0c1420;
+  --chrome-muted: #afbed0;
+  --chrome-hover: #1b2b3f;
+  --chrome-line: #75b2ff;
+
+  --live-from: #192e49;
+  --live-to: #23446c;
+  --live-band: #2c5080;
+
+  --series-1: #75b2ff;
+  --series-2: #ffad73;
+  --chart-grid: #3a4b61;
+  --others: #526276;
+  --near: #35465b;
+  --near-ink: #edf3fb;
 }
 
 @theme inline {
-  --radius-sm: calc(var(--radius) - 2px);
-  --radius-md: var(--radius);
-  --radius-lg: calc(var(--radius) + 2px);
-  --radius-xl: calc(var(--radius) + 6px);
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
+  --radius-xl: 12px;
+  --shadow-menu: 0 6px 18px rgb(0 0 0 / 12%);
+  --shadow-modal: 0 12px 32px rgb(0 0 0 / 18%);
+  --text-xs--font-weight: 500; /* Captions and helper text. */
   --color-background: var(--background);
+  --color-sidebar: var(--sidebar);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
-  --color-card-foreground: var(--card-foreground);
   --color-popover: var(--popover);
-  --color-popover-foreground: var(--popover-foreground);
-  --color-primary: var(--primary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-secondary: var(--secondary);
-  --color-secondary-foreground: var(--secondary-foreground);
+  --color-field: var(--field);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
-  --color-accent: var(--accent);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-destructive: var(--destructive);
+  --color-secondary: var(--secondary);
+  --color-scope: var(--scope);
+  --color-overlay: var(--overlay);
   --color-border: var(--border);
   --color-input: var(--input);
+  --color-accent: var(--accent);
+  --color-selected: var(--selected);
+  --color-selected-hover: var(--selected-hover);
+  --color-selected-foreground: var(--selected-foreground);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-pressed: var(--primary-pressed);
+  --color-primary-foreground: var(--primary-foreground);
   --color-ring: var(--ring);
+  --color-link: var(--ring);
+  --color-disabled: var(--disabled);
+  --color-disabled-foreground: var(--disabled-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-tint: var(--destructive-tint);
+  --color-warning: var(--warning);
+  --color-warning-tint: var(--warning-tint);
+  --color-success: var(--success);
+  --color-success-tint: var(--success-tint);
   --color-chrome: var(--chrome);
   --color-chrome-foreground: var(--chrome-foreground);
   --color-chrome-muted: var(--chrome-muted);
-  --color-chrome-active: var(--chrome-active);
-  --font-sans: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+  --color-chrome-hover: var(--chrome-hover);
+  --color-chrome-line: var(--chrome-line);
+  --color-brand: var(--brand);
+  --color-brand-foreground: var(--brand-foreground);
+  --color-live-badge: var(--live-badge);
+  --color-live-badge-foreground: var(--live-badge-foreground);
+  --font-sans: 'Instrument Sans', 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
 }
 
+/* The type scale. Normal text is text-sm (14/20), captions are text-xs (12/16). */
+@utility type-dashboard { font-size: 28px; line-height: 34px; font-weight: 700; letter-spacing: -0.035em; @media (width >= 48rem) { font-size: 40px; line-height: 48px; } }
+@utility type-page { font-size: 28px; line-height: 34px; font-weight: 700; letter-spacing: -0.03em; @media (width >= 48rem) { font-size: 36px; line-height: 44px; } }
+@utility type-section { font-size: 20px; line-height: 28px; font-weight: 700; letter-spacing: -0.025em; @media (width >= 48rem) { font-size: 24px; line-height: 32px; } }
+@utility type-card { font-size: 20px; line-height: 28px; font-weight: 700; letter-spacing: -0.02em; }
+@utility type-live { font-size: 40px; line-height: 44px; font-weight: 700; letter-spacing: -0.04em; font-variant-numeric: tabular-nums lining-nums; @media (width >= 48rem) { font-size: 56px; line-height: 60px; } }
+@utility type-kpi { font-size: 24px; line-height: 30px; font-weight: 700; letter-spacing: -0.03em; font-variant-numeric: tabular-nums lining-nums; @media (width >= 48rem) { font-size: 32px; line-height: 38px; } }
+@utility type-figure { font-size: 20px; line-height: 26px; font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums lining-nums; }
+@utility type-nav { font-size: 16px; line-height: 22px; font-weight: 500; letter-spacing: -0.01em; }
+@utility type-label { font-size: 13px; line-height: 18px; font-weight: 600; }
+
+/* For what sits against an edge that would cut off a ring outside it. */
+@utility focus-inset { &:focus-visible { outline-offset: -2px; } }
+
 @layer base {
-  * { @apply border-border outline-ring/50; }
+  * { @apply border-border; }
   html, body, #root { height: 100%; }
   body { @apply bg-background text-foreground text-sm antialiased; }
   button:not(:disabled), [role='button']:not([aria-disabled='true']) { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+
+  /* The same tick boxes and radio buttons everywhere, also in the shared Checkbox. */
+  input:is([type='checkbox'], [type='radio']) {
+    appearance: none; display: inline-grid; place-content: center; flex-shrink: 0; width: 18px; height: 18px; vertical-align: middle;
+    border: 1px solid var(--input); border-radius: 4px; background: var(--field);
+    &::before { content: ''; width: 12px; height: 12px; transform: scale(0); background: var(--primary-foreground); clip-path: polygon(14% 46%, 0 62%, 40% 98%, 100% 20%, 84% 6%, 38% 68%); }
+    &:checked { border-color: var(--primary); background: var(--primary); }
+    &:checked::before { transform: scale(1); }
+    &:disabled { border-color: var(--border); background: var(--disabled); }
+    &:disabled::before { background: var(--disabled-foreground); }
+  }
+  input[type='radio'] { border-radius: 50%; }
+  input[type='radio']::before { width: 8px; height: 8px; border-radius: 50%; clip-path: none; }
+}
+
+@layer components {
+  /* A dark surface. Whatever is inside takes the matching text, line and hover colours. */
+  .on-chrome {
+    --foreground: var(--chrome-foreground);
+    --muted-foreground: var(--chrome-muted);
+    --ring: var(--chrome-line);
+    background: var(--chrome);
+    color: var(--chrome-foreground);
+  }
+  .on-live {
+    --foreground: var(--live-foreground);
+    --muted-foreground: var(--live-muted);
+    --border: var(--live-line);
+    --card: var(--live-to);
+    --secondary: var(--live-band);
+    --accent: var(--live-band);
+    --muted: var(--live-band);
+    --ring: var(--live-badge-foreground);
+    --destructive: #ff9aa3;
+    border-color: transparent;
+    background: linear-gradient(90deg, var(--live-from), var(--live-to));
+    color: var(--live-foreground);
+  }
+
+  /* A plain table. Lists that can be sorted, filtered and exported use ResultGrid, which looks the same.
+     A chosen row has aria-current="true". */
+  .data-table { width: 100%; text-align: left; font-size: 14px; line-height: 20px; font-weight: 400; font-variant-numeric: tabular-nums lining-nums; }
+  .data-table th { padding: 9px 12px; background: var(--secondary); font-size: 13px; line-height: 18px; font-weight: 600; }
+  .data-table thead { position: sticky; top: 0; z-index: 10; }
+  .data-table tfoot { position: sticky; bottom: 0; font-weight: 700; }
+  .data-table tfoot td { padding-block: 10px; border-top: 1px solid var(--border); background: var(--secondary); }
+  .data-table td { padding: 8px 12px; }
+  .data-table tbody tr { border-top: 1px solid var(--border); }
+  .data-table tbody tr:hover { background: var(--accent); }
+  .data-table tbody tr[aria-current='true'] { background: var(--selected); color: var(--selected-foreground); }
+  .data-table tbody tr[aria-current='true']:hover { background: var(--selected-hover); }
 }

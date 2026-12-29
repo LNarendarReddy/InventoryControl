@@ -1,10 +1,3 @@
-export interface MenuItem {
-  id: string
-  title: string
-  available: boolean
-  children: MenuItem[]
-}
-
 export interface Choice {
   id: number
   name: string

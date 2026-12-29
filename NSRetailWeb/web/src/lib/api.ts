@@ -25,9 +25,11 @@ export async function getJson<T>(path: string, signal?: AbortSignal): Promise<T>
   return (await send(path, { signal })).json()
 }
 
-export function post(path: string, body: unknown = {}, signal?: AbortSignal): Promise<Response> {
+export const post = (path: string, body: unknown = {}, signal?: AbortSignal) => change('POST', path, body, signal)
+
+export function change(method: 'POST' | 'PUT' | 'DELETE', path: string, body: unknown = {}, signal?: AbortSignal): Promise<Response> {
   return send(path, {
-    method: 'POST',
+    method,
     headers: { 'Content-Type': 'application/json', 'X-NSRetail': 'web' },
     body: JSON.stringify(body),
     signal,

@@ -3,8 +3,10 @@ using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Hosting.WindowsServices;
 using NSRetail.Web.Api.Core;
+using NSRetail.Web.Api.Modules.Admin;
 using NSRetail.Web.Api.Modules.Dashboard;
 using NSRetail.Web.Api.Modules.Reports;
+using NSRetail.Web.Api.Modules.UserAccess;
 
 // A Windows service starts in System32, so the files are looked up beside the program.
 var builder = WebApplication.CreateBuilder(new WebApplicationOptions
@@ -36,8 +38,10 @@ builder.Services.AddHttpContextAccessor();
 builder.Services.AddSingleton<PasswordCipher>();
 builder.Services.AddSingleton<LoginGuard>();
 builder.Services.AddSingleton<Database>();
+builder.Services.AddSingleton<CloudDatabase>();
 builder.Services.AddSingleton<AccessService>();
 builder.Services.AddSingleton<LookupService>();
+builder.Services.AddSingleton<ModuleMenus>();
 builder.Services.AddScoped<CurrentUser>();
 
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme).AddCookie(options =>
@@ -69,6 +73,19 @@ builder.Services.AddSingleton<ReportResults>();
 builder.Services.AddScoped<ReportService>();
 foreach (var type in typeof(Report).Assembly.GetTypes().Where(type => !type.IsAbstract && type.IsSubclassOf(typeof(Report))))
     builder.Services.AddSingleton(typeof(Report), type);
+
+// User Access. Its list and those of Admin have their own store for Excel export, so they do not push out the results of reports.
+builder.Services.AddKeyedSingleton<ReportResults>("users");
+builder.Services.AddScoped<UserService>();
+builder.Services.AddScoped<AccessListService>();
+
+// Admin
+builder.Services.AddScoped<EditableLists>();
+builder.Services.AddScoped<BranchService>();
+builder.Services.AddScoped<CounterService>();
+builder.Services.AddScoped<DealerService>();
+builder.Services.AddScoped<MasterService>();
+builder.Services.AddScoped<SystemService>();
 
 var app = builder.Build();
 app.Services.GetRequiredService<Database>();

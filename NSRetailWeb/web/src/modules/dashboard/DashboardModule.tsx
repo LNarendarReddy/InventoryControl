@@ -1,8 +1,11 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { Loader2 } from 'lucide-react'
+import { ChartNoAxesColumn } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { PageHeader } from '@/components/PageHeader'
+import { EmptyState, ErrorText, Waiting as Loading } from '@/components/States'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Select } from '@/components/ui/select'
 import { messageOf } from '@/lib/api'
 import { OptionPicker } from '@/modules/reports/OptionPicker'
 import type { ReportInput } from '@/modules/reports/types'
@@ -18,8 +21,6 @@ import './dashboard.css'
 
 // Kept while the user works in other modules.
 let choice: { preset: Preset; custom?: Range; cost: Cost; branch?: number; top: number; expanded?: string } = { preset: 'month', cost: 'Avg', top: itemCounts[0] }
-
-const select = 'h-8 rounded-md border border-input bg-background px-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring'
 
 const allBranches = 0
 
@@ -56,7 +57,7 @@ export default function DashboardModule() {
 
   if (status.isError) return <Notice text={messageOf(status.error)} onRetry={() => status.refetch()} />
   if (status.isPending)
-    return <div className="grid h-full place-items-center text-muted-foreground"><Loader2 className="size-6 animate-spin" aria-label="Loading" /></div>
+    return <Loading />
   if (!filled || !range)
     return <Notice text="The dashboard has no data yet. It appears after the dashboard job runs for the first time." onRetry={() => status.refetch()} />
 
@@ -72,51 +73,57 @@ export default function DashboardModule() {
   const all = company.data && { ...props, summary: company.data, busy: company.isPlaceholderData }
   const own = selected.data && { ...props, summary: selected.data, busy: selected.isPlaceholderData, place }
   const failed = company.isError ? company : selected.isError ? selected : undefined
-  const waiting = <Waiting hidden={!!expanded} />
+  const waiting = (span: string) => <Waiting hidden={!!expanded} span={span} />
   return (
     <div className="flex h-full flex-col">
-      <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b bg-card px-4 py-2.5">
-        <h1 className="text-base font-semibold">Dashboard</h1>
-        <select aria-label="Period" className={select} value={preset}
+      <PageHeader title="Dashboard" large>
+        {/* On a phone the filters take three rows. */}
+        <div className="grid w-full grid-cols-2 gap-3 md:contents">
+        <Select aria-label="Period" value={preset}
           onChange={(event) => change({ preset: event.target.value as Preset, custom: range })}>
           {presets.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
-        </select>
-        <div className="flex items-center gap-1.5">
-          <Input type="date" aria-label="From date" className="h-8 w-36" value={range.from} min={first} max={last}
+        </Select>
+        <div className="col-span-2 row-start-2 flex items-center gap-1.5">
+          <Input type="date" aria-label="From date" className="flex-1 md:w-38" value={range.from} min={first} max={last}
             onChange={(event) => setDate('from', event.target.value)} />
           <span className="text-muted-foreground">to</span>
-          <Input type="date" aria-label="To date" className="h-8 w-36" value={range.to} min={first} max={last}
+          <Input type="date" aria-label="To date" className="flex-1 md:w-38" value={range.to} min={first} max={last}
             onChange={(event) => setDate('to', event.target.value)} />
         </div>
-        <label className="flex items-center gap-1.5 text-muted-foreground">
-          Cost price
-          <select className={`${select} text-foreground`} value={cost} onChange={(event) => change({ cost: event.target.value as Cost })}>
+        <label className="flex items-center gap-2 type-label">
+          <span className="max-md:sr-only">Cost price</span>
+          <Select className="max-md:w-full" value={cost} onChange={(event) => change({ cost: event.target.value as Cost })}>
             <option value="Avg">Average cost</option>
             <option value="Latest">Latest cost</option>
-          </select>
+          </Select>
         </label>
-        <div className="flex items-center gap-1.5 text-muted-foreground">
+        <div className="col-span-2 flex items-center gap-2 type-label">
           <label htmlFor="dashboard-branch">Branch</label>
-          <div className="w-48 text-foreground">
+          <div className="max-md:flex-1 md:w-48">
             <OptionPicker id="dashboard-branch" options={[{ id: allBranches, name: 'All branches' }, ...branches.data ?? []]} value={place?.id ?? allBranches}
               onChange={(id) => change({ branch: id === allBranches ? undefined : id })} />
           </div>
         </div>
-        <p className="ml-auto" title={filled.completedDate ? `Stored on ${fullDate(filled.completedDate)} at ${clock(filled.completedDate)}` : undefined}>
-          <span className="text-muted-foreground">Data till</span> <strong className="font-semibold">{fullDate(last)}</strong>
-        </p>
-      </div>
-      {error && <p role="alert" className="px-4 pt-3 text-destructive">{error}</p>}
+        </div>
+      </PageHeader>
+      {error && <ErrorText className="px-4 pb-4 md:px-6">{error}</ErrorText>}
 
       <div ref={scroller} className="dashboard min-h-0 flex-1 overflow-y-auto">
         <ExpansionContext value={expansion}>
-          <main className={expanded ? 'flex h-full flex-col p-4' : 'mx-auto grid max-w-[1800px] grid-cols-1 gap-4 p-4 xl:grid-cols-2'}>
+          <main className={expanded ? 'flex h-full flex-col px-4 pt-1 pb-4 md:px-6 md:pb-6' : 'grid grid-cols-1 gap-4 px-4 pt-1 pb-4 md:px-6 md:pb-6 xl:grid-cols-10'}>
             <TodaySales place={place} />
-            {failed && <div className="xl:col-span-2"><Notice text={messageOf(failed.error)} onRetry={() => failed.refetch()} /></div>}
-            {own ? <><Figures {...own} /><PurchaseVersusSales {...own} /><DailySales {...own} /></> : !selected.isError && <>{waiting}{waiting}</>}
-            {all ? <BranchShare {...all} /> : !company.isError && waiting}
-            {own && <DispatchVersusSales {...own} />}
-            {all ? <><Alerts {...all} /><RankedBranches {...all} /></> : !company.isError && waiting}
+            {!expanded && (
+              <div className="-mb-1 flex flex-wrap items-baseline justify-between gap-x-4 xl:col-span-10">
+                <h2 className="type-section">Period overview</h2>
+                <p className="text-muted-foreground" title={filled.completedDate ? `Stored on ${fullDate(filled.completedDate)} at ${clock(filled.completedDate)}` : undefined}>Data till <strong className="font-semibold text-foreground">{fullDate(last)}</strong></p>
+              </div>
+            )}
+            {failed && <div className="xl:col-span-10"><Notice text={messageOf(failed.error)} onRetry={() => failed.refetch()} /></div>}
+            {own ? <><Figures {...own} /><DailySales {...own} /></> : !selected.isError && <>{waiting('xl:col-span-10')}{waiting('xl:col-span-6')}</>}
+            {all ? <Alerts {...all} /> : !company.isError && waiting('xl:col-span-4')}
+            {all ? <BranchShare {...all} /> : !company.isError && waiting('xl:col-span-10')}
+            {own && <><DispatchVersusSales {...own} /><PurchaseVersusSales {...own} /></>}
+            {all ? <RankedBranches {...all} /> : !company.isError && waiting('xl:col-span-5')}
             {own && <Categories {...own} />}
             <TopItems range={range} place={place} top={top} onTop={(count) => change({ top: count })} />
             <SalesGroups range={range} place={place} />
@@ -128,13 +135,11 @@ export default function DashboardModule() {
 }
 
 /** A section before its first figures arrive. */
-const Waiting = ({ hidden }: { hidden: boolean }) =>
-  hidden ? null : <div className="h-72 rounded-xl border bg-card p-4"><Progress /></div>
+const Waiting = ({ hidden, span }: { hidden: boolean; span: string }) =>
+  hidden ? null : <div className={`h-72 rounded-lg border bg-card p-4 ${span}`}><Progress /></div>
 
 function Notice({ text, onRetry }: { text: string; onRetry: () => void }) {
   return (
-    <div className="grid h-full place-items-center p-6 text-center">
-      <div><p className="mb-3 text-muted-foreground">{text}</p><Button variant="outline" onClick={onRetry}>Try again</Button></div>
-    </div>
+    <EmptyState icon={ChartNoAxesColumn} text={text}><Button variant="outline" onClick={onRetry}>Try again</Button></EmptyState>
   )
 }

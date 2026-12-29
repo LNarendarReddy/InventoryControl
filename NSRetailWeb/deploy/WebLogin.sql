@@ -1,6 +1,6 @@
 -- Creates the separate SQL login of the web app. Run it after 1-Dashboard.sql. Run as sysadmin, and again after an update that adds reports or a new financial year.
--- It can read the data and run only the procedures that the web app uses. It cannot change data or tables.
--- The one exception is USP_U_PASSWORD, with which a signed-in user changes the own password.
+-- It can read the data and run only the procedures that the web app uses. It cannot change data or tables directly.
+-- The procedures that change data are USP_U_PASSWORD (own password) and, only in NSRetail, those of User Access and Admin.
 -- Enter a long password here before the first run. Do not save it in this file.
 DECLARE @Password nvarchar(128) = N'';
 
@@ -36,7 +36,18 @@ BEGIN
             N''USP_RPT_DISPATCH'', N''USP_RPT_PURCHASES'', N''USP_RPT_SALES'', N''USP_RPT_STOCK_ASOFDATE_BRANCH_V2'',
             N''USP_RPT_STOCK_ASOFDATE_DW_V2'', N''USP_RPT_STOCK_ASOFDATE_WH_V2'', N''USP_RPT_STOCK_REGISTER_BRANCH_V2'', N''USP_RPT_STOCK_REGISTER_LOCATION_V2'',
             N''USP_RPT_STOCKADJUSTMENT'', N''USP_RPT_STORE_BREFUND_REGISTER'', N''USP_RPT_STORE_STOCK_INWARD'', N''USP_RPT_SUPPLIER_RETURNS_REGISTER'',
-            N''USP_RPT_WAREHOUSE_BREFUND_RECEIPT'', N''USP_U_PASSWORD'');
+            N''USP_RPT_WAREHOUSE_BREFUND_RECEIPT'', N''USP_U_PASSWORD'')
+            OR DB_NAME() = N''NSRetail'' AND schema_id = SCHEMA_ID(N''dbo'') AND name IN (
+            N''USP_C_HASACCESS'', N''USP_CU_USER'', N''USP_D_USER'', N''USP_R_HASACCESS'', N''USP_R_ROLE'', N''USP_R_SUBCATEGORY'', N''USP_R_USER'',
+            N''USP_U_CHANGEPASSWORD'',
+            N''USP_CU_BRANCH'', N''USP_CU_BRANCHCOUNTER'', N''USP_CU_BRANCHCOUNTER_MOPCONFIG'', N''USP_CU_DEALER'', N''USP_CU_GST'', N''USP_CU_MOP'',
+            N''USP_CU_PRINTERSETTINGS'', N''USP_CU_SUPPLIERSKUMAP'', N''USP_CU_UOM'', N''USP_D_BRANCH'', N''USP_D_BRANCHCOUNTER'', N''USP_D_DEALER'',
+            N''USP_D_GST'', N''USP_D_MOP'', N''USP_D_SUPPLIERITEM'', N''USP_D_UOM'', N''USP_P_CLEARPROCEDURECACHE'', N''USP_P_LEFTSALEDISPATCH'',
+            N''USP_R_BRANCHCOUNTER_LEGACY'', N''USP_R_BRANCHCOUNTERMOP'', N''USP_R_DEALER_METADATA'', N''USP_R_GST'', N''USP_R_MOP'',
+            N''USP_R_PRINTERSETTINGS'', N''USP_R_SUPPLIER_ITEMS'', N''USP_R_UOM'', N''USP_U_INITIATESTOCKCOUNTING'', N''USP_U_STOCKDISPATCHSTATUS'',
+            N''USP_UD_DEALER'');
+        IF DB_NAME() = N''NSRetail'' AND TYPE_ID(N''dbo.BRANCHCOUNTERMOPTYPE'') IS NOT NULL
+            SET @Grant += N''GRANT EXECUTE ON TYPE::dbo.BRANCHCOUNTERMOPTYPE TO nsretail_web;'';
         EXEC (@Grant);';
     EXEC (@Sql);
     PRINT @Name + N': ready';

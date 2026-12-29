@@ -1,4 +1,5 @@
 import { useMutation } from '@tanstack/react-query'
+import { ErrorText } from '@/components/States'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -13,7 +14,7 @@ export function ChangePasswordForm({ onDone }: { onDone: () => void }) {
     onSuccess: onDone,
   })
   const field = (name: string, label: string, autoComplete: string) => (
-    <div className="grid gap-1.5">
+    <div className="grid gap-1">
       <Label htmlFor={name}>{label}</Label>
       <Input id={name} name={name} type="password" autoComplete={autoComplete} required />
     </div>
@@ -24,8 +25,8 @@ export function ChangePasswordForm({ onDone }: { onDone: () => void }) {
       {field('newPassword', 'New password', 'new-password')}
       {field('confirm', 'Confirm new password', 'new-password')}
       <p className="text-xs text-muted-foreground">This also changes the password for the Windows app.</p>
-      {change.isError && <p role="alert" className="text-destructive">{messageOf(change.error)}</p>}
-      <Button disabled={change.isPending}>Save</Button>
+      {change.isError && <ErrorText>{messageOf(change.error)}</ErrorText>}
+      <Button busy={change.isPending}>Save</Button>
     </form>
   )
 }

@@ -36,11 +36,12 @@ Copy-Item (Join-Path $PSScriptRoot 'deploy\*.ps1'), (Join-Path $PSScriptRoot 'de
 $dashboard = Join-Path $scripts 'Migrations\20261228_Dashboard.sql'
 if (Test-Path $dashboard) { Copy-Item $dashboard "$folder\sql\1-Dashboard.sql" }
 # Scripts of this release that are still to be run on production.
-Get-ChildItem (Join-Path $scripts 'Migrations') -Filter '*_Dashboard?*.sql' -ErrorAction SilentlyContinue | Copy-Item -Destination "$folder\sql"
+Get-ChildItem (Join-Path $scripts 'Migrations') -ErrorAction SilentlyContinue | Where-Object Name -Match '_(Dashboard.+|Admin)\.sql$' | Copy-Item -Destination "$folder\sql"
 Copy-Item (Join-Path $scripts 'Jobs\NSRetail\DashboardData-01-Install.sql') "$folder\sql\2-DashboardJob-Install.sql"
 Copy-Item (Join-Path $scripts 'Jobs\NSRetail\DashboardData-02-RunNow.sql') "$folder\sql\3-DashboardJob-RunNow.sql"
 Copy-Item (Join-Path $scripts 'Jobs\NSRetail\DashboardData-03-Status.sql') "$folder\sql\4-DashboardJob-Status.sql"
 Copy-Item (Join-Path $PSScriptRoot 'deploy\WebLogin.sql') "$folder\sql\5-WebLogin.sql"
+Copy-Item (Join-Path $PSScriptRoot 'deploy\CloudLogin.sql') "$folder\sql\6-CloudLogin.sql"
 
 $zip = "$folder.zip"
 if (Test-Path $zip) { Remove-Item $zip }

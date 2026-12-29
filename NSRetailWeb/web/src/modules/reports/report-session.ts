@@ -1,11 +1,13 @@
 import { useSyncExternalStore } from 'react'
 import { messageOf, post } from '@/lib/api'
-import { daysFromToday } from './dates'
+import { daysFromToday, formatDate } from './dates'
 import type { ReportDefinition, ReportInput, ReportResult } from './types'
 
 export interface ReportState {
   input: ReportInput
   result?: ReportResult
+  /** The filters of the shown result. The input may have changed since. */
+  ran?: ReportInput
   error?: string
   startedAt?: number
   seconds?: number
@@ -52,6 +54,29 @@ export const selectedOptions = (definition: ReportDefinition, input: ReportInput
 export function branchesFor(definition: ReportDefinition, input: ReportInput) {
   const limits = selectedOptions(definition, input).flatMap((option) => (option.branches ? [new Set(option.branches)] : []))
   return limits.length === 0 ? definition.branches : definition.branches.filter((branch) => limits.every((limit) => limit.has(branch.id)))
+}
+
+const chosen = (all: { id: number; name: string }[], ids: number[], name: string) =>
+  ids.length === all.length && all.length > 1 ? `All ${name}`
+    : ids.length > 0 && ids.length <= 2 ? all.filter((entry) => ids.includes(entry.id)).map((entry) => entry.name).join(', ')
+    : `${ids.length} of ${all.length} ${name}`
+
+/** What a report covers, in words. */
+export function scopeOf(definition: ReportDefinition, input: ReportInput) {
+  const parts = definition.mode ? [`${input.running ? 'Running' : 'Processed'} ${definition.mode.toLowerCase()}`] : []
+  for (const filter of definition.filters) {
+    if (filter.kind === 'period') parts.push(input.periodicity ?? '')
+    else if (filter.kind === 'branches') parts.push(chosen(branchesFor(definition, input), input.branches, 'branches'))
+    else if (filter.kind === 'categories') parts.push(chosen(definition.categories, input.categories, 'categories'))
+    else if (filter.kind === 'item') parts.push(input.item?.name ?? 'All items')
+    else if (filter.kind === 'date') {
+      const date = input[filter.id as 'asOnDate' | 'fromDate' | 'toDate']
+      if (date) parts.push(`${filter.id === 'fromDate' ? 'From ' : filter.id === 'toDate' ? 'To ' : 'As on '}${formatDate(date)}`)
+    } else parts.push(chosen(filter.options, input.choices[filter.id] ?? [], filter.label.toLowerCase()))
+  }
+  const includes = definition.includes.filter((option) => input.includes.includes(option.id)).map((option) => option.title)
+  if (includes.length > 0) parts.push(`With ${includes.join(', ')}`)
+  return parts.filter(Boolean).join(' · ')
 }
 
 /** Selects an entry. A narrowed branch selection stays, and all branches selected follows the new list. */
@@ -105,17 +130,18 @@ export class ReportSession {
     const abort = this.abort = new AbortController()
     const startedAt = Date.now()
     this.set({ startedAt, error: undefined })
-    const { item, ...input } = this.state.input
+    const ran = this.state.input
+    const { item, ...input } = ran
     try {
       const response = await post(`/reports/${this.reportId}/run`, { ...input, itemId: item?.itemId ?? null, itemCodeId: item?.itemCodeId ?? null }, abort.signal)
       const result: ReportResult = await response.json()
       if (this.abort !== abort) return
-      this.set({ result, startedAt: undefined, seconds: (Date.now() - startedAt) / 1000 })
+      this.set({ result, ran, startedAt: undefined, seconds: (Date.now() - startedAt) / 1000 })
       // Large results use a lot of memory, so only the latest few stay open.
       sessions.delete(this.reportId)
       sessions.set(this.reportId, this)
       const held = [...sessions.values()].filter((session) => session.state.result)
-      held.slice(0, -resultsKept).forEach((session) => session.set({ result: undefined }))
+      held.slice(0, -resultsKept).forEach((session) => session.set({ result: undefined, ran: undefined }))
     } catch (error) {
       if (this.abort === abort) this.set({ error: messageOf(error), startedAt: undefined })
     }

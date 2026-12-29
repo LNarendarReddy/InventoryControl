@@ -24,8 +24,8 @@ export function ExpandButton({ id, title }: { id: string; title: string }) {
   const label = expanded ? 'Minimize (Esc)' : 'Expand'
   return (
     <button type="button" data-expand={id} title={label} aria-label={`${label}: ${title}`} aria-expanded={expanded} onClick={toggle}
-      className="flex shrink-0 items-center gap-1 rounded p-1.5 text-xs text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
-      <Icon className="size-3.5" />{expanded && 'Minimize'}
+      className="flex shrink-0 items-center min-h-9 min-w-9 justify-center gap-1.5 rounded-md px-2 font-medium text-muted-foreground hover:bg-accent hover:text-foreground">
+      <Icon className="size-4" />{expanded && 'Minimize'}
     </button>
   )
 }

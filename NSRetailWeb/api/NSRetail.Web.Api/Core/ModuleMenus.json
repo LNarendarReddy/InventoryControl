@@ -1,0 +1,253 @@
+{
+  "operations": [
+    {
+      "id": "item",
+      "title": "Item",
+      "children": [
+        {
+          "id": "item.items",
+          "title": "Item",
+          "accessKey": "5081738C-2C7B-40E5-8ECB-BB2CC5FDFAF7"
+        },
+        {
+          "id": "item.print-barcode",
+          "title": "Print Barcode",
+          "accessKey": "537B9C06-EFC1-4F7E-9456-D03093BE1BF1::Execute"
+        },
+        {
+          "id": "item.sku-with-additional-fields",
+          "title": "SKU with additional fields",
+          "accessKey": "C2B8D9D2-8A4D-4B84-A869-693A1E7F89C9"
+        },
+        {
+          "id": "item.sku-price-check",
+          "title": "SKU Price Check",
+          "accessKey": "AE9D143B-BD8A-46F7-B576-57455356DAB2"
+        }
+      ]
+    },
+    {
+      "id": "stock",
+      "title": "Stock",
+      "children": [
+        {
+          "id": "stock.stock-entry",
+          "title": "Stock Entry",
+          "accessKey": "58835197-33AA-49FB-AE5E-F9326CCB2970::Execute"
+        },
+        {
+          "id": "stock.stock-dispatch",
+          "title": "Stock Dispatch",
+          "accessKey": "A21620AC-5002-480B-81AF-2FD024FFC709::Execute"
+        },
+        {
+          "id": "stock.print-delivery-challan",
+          "title": "Print Delivery Challan",
+          "accessKey": "EF3F13BF-FEC5-404B-9F53-2401E7592F3F::Execute"
+        },
+        {
+          "id": "stock.stock-counting",
+          "title": "Stock Counting",
+          "accessKey": "0F228693-4151-4BAC-A8BC-17F58A7DA2A9::Execute"
+        },
+        {
+          "id": "stock.stock-adjustment",
+          "title": "Stock Adjustment",
+          "accessKey": "AE13964F-575E-487D-981F-F62B2BC977C0::Execute"
+        },
+        {
+          "id": "stock.daily-counting",
+          "title": "Daily Counting",
+          "accessKey": "86389BAD-168D-4A11-B05B-A0528C202337::Execute"
+        },
+        {
+          "id": "stock.import-liquidation",
+          "title": "Import Liquidation",
+          "accessKey": "A27823B1-DA97-4DFF-AAE7-E2B2352ACBA6"
+        }
+      ]
+    },
+    {
+      "id": "supplier",
+      "title": "Supplier",
+      "children": [
+        {
+          "id": "supplier.supplier-returns",
+          "title": "Supplier Returns",
+          "accessKey": "C275A7D5-21CB-46BB-BA30-1B93A6E4C6BD::Execute"
+        },
+        {
+          "id": "supplier.credit-note",
+          "title": "Credit Note"
+        },
+        {
+          "id": "supplier.supplier-indent",
+          "title": "Generate Supplier Indent",
+          "accessKey": "9DF23181-840A-4D97-897E-C728F6E9ABE2::Execute"
+        }
+      ]
+    },
+    {
+      "id": "bulk-processing",
+      "title": "Bulk Processing",
+      "children": [
+        {
+          "id": "bulk-processing.add-processing",
+          "title": "Add Processing",
+          "accessKey": "6DDBCE7A-849B-49A8-B850-7B9AF448D958::Execute"
+        },
+        {
+          "id": "bulk-processing.processing-slippage",
+          "title": "Add Processing Slippage",
+          "accessKey": "2C57DC64-B244-4681-ADE0-3675C2C4BFC7::Execute"
+        }
+      ]
+    }
+  ],
+  "offers": [
+    {
+      "id": "item-offers",
+      "title": "Item Offers",
+      "accessKey": "3E092EA2-90A5-4D9A-B63E-2E3DC7713520"
+    },
+    {
+      "id": "category-offers",
+      "title": "Category Offers",
+      "accessKey": "72F4C2BA-5F86-404F-BC27-3B4970AF5E6A"
+    },
+    {
+      "id": "deals",
+      "title": "Deals",
+      "accessKey": "AE372AD7-249C-4355-8529-1233FEB89C98"
+    },
+    {
+      "id": "liquidation",
+      "title": "Liquidation",
+      "accessKey": "E0BC4301-79EA-4E24-B407-4CBA824C274B"
+    }
+  ],
+  "admin": [
+    {
+      "id": "branch",
+      "title": "Branch",
+      "children": [
+        {
+          "id": "branch.branches",
+          "title": "Branch",
+          "accessKey": "AC3A8088-8296-4494-B11F-29D031071E2D"
+        },
+        {
+          "id": "branch.counters",
+          "title": "Branch Counter",
+          "accessKey": "D7371CA4-24FF-44FB-911B-7801FC5180F3"
+        },
+        {
+          "id": "branch.pos-releases",
+          "title": "POS Release Management",
+          "accessKey": "A7F3C9D2-8B41-4E6A-9D57-2C1F8E3B6A90"
+        }
+      ]
+    },
+    {
+      "id": "supplier",
+      "title": "Supplier",
+      "children": [
+        {
+          "id": "supplier.dealers",
+          "title": "Dealer",
+          "accessKey": "0DF3A103-9ECD-465D-9968-DCBF9A23C626"
+        }
+      ]
+    },
+    {
+      "id": "other",
+      "title": "Other",
+      "children": [
+        {
+          "id": "other.modes-of-payment",
+          "title": "Mode Of Payment",
+          "accessKey": "5A872299-57E3-4DB3-A55A-8BFE9CFB346B"
+        },
+        {
+          "id": "other.units",
+          "title": "Units Of Measurement",
+          "accessKey": "A416FBC9-2AFB-4EC6-A27D-A8E07C617443"
+        },
+        {
+          "id": "other.tax",
+          "title": "Tax",
+          "accessKey": "A37FD97E-C922-4FD9-8870-BB993E5EBF93"
+        },
+        {
+          "id": "other.printers",
+          "title": "Printer Master",
+          "accessKey": "E5749E5C-0AA3-4862-A312-F1F53C5566E8::Execute"
+        }
+      ]
+    },
+    {
+      "id": "sync",
+      "title": "Sync",
+      "children": [
+        {
+          "id": "sync.sync-status",
+          "title": "Sync Status",
+          "accessKey": "9CAA2F56-0259-494A-8CA1-B365E79A6A5E"
+        },
+        {
+          "id": "sync.clear-test-sales",
+          "title": "Clear test sales",
+          "accessKey": "C7AA2C44-DC0A-43CF-85EB-1EDAB5E09674::Execute"
+        }
+      ]
+    },
+    {
+      "id": "database",
+      "title": "Database Cache",
+      "children": [
+        {
+          "id": "database.clear-procedure-cache",
+          "title": "Clear Procedure Cache",
+          "accessKey": "FD301834-8670-4C0C-86BD-17930E950E3B::Execute"
+        }
+      ]
+    }
+  ],
+  "user-access": [
+    {
+      "id": "users",
+      "title": "Users",
+      "accessKey": "6CF2EAD9-ECC8-4566-8680-D23CAB3BF4EC"
+    },
+    {
+      "id": "roles",
+      "title": "Roles",
+      "accessKey": "D1366B69-A667-4502-AB56-D6206ABE8B0E"
+    }
+  ],
+  "item-extras": [
+    {
+      "id": "category",
+      "title": "Category",
+      "accessKey": "D81C10D9-FCD1-4E51-8035-20E2150D78A8"
+    },
+    {
+      "id": "sub-category",
+      "title": "Sub Category",
+      "accessKey": "CA6B5A04-8407-4D34-A581-8B27DED930CC"
+    },
+    {
+      "id": "classification",
+      "title": "Item Classification",
+      "accessKey": "4DA44621-28C7-43F9-ADE2-78151F049401"
+    },
+    {
+      "id": "brand",
+      "title": "Brand"
+    },
+    {
+      "id": "manufacturer",
+      "title": "Manufacturer"
+    }
+  ]
+}

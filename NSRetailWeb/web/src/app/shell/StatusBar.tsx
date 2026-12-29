@@ -25,8 +25,8 @@ export function StatusBar({ session, refreshedAt, onRefreshDue }: { session: Ses
   }, [nextSync, refreshedAt, onRefreshDue])
 
   return (
-    <footer className="flex h-7 shrink-0 items-center gap-5 overflow-hidden bg-chrome px-3 text-xs whitespace-nowrap text-chrome-foreground tabular-nums">
-      <span className={cn('max-md:hidden', nextSync < 600 && 'text-[oklch(0.75_0.16_25)]')}>Next app sync in : {clock(nextSync)}</span>
+    <footer className="on-chrome flex h-7 shrink-0 items-center gap-5 overflow-hidden px-4 text-xs md:px-6 whitespace-nowrap tabular-nums">
+      <span className={cn('max-md:hidden', nextSync < 600 && 'font-bold')}>Next app sync in : {clock(nextSync)}</span>
       <span className="max-md:hidden">Total up time : {clock(Math.max(0, Math.floor((now - startedAt) / 1000)))}</span>
       <span className="ml-auto truncate">Logged In User : {session.user.fullName}</span>
       <span>Version : {__APP_VERSION__} ({versionDate}) - {session.database}</span>
