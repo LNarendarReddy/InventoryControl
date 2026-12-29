@@ -30,7 +30,7 @@ namespace WarehouseCloudSync.Workers
         {
             while (!cancellationToken.IsCancellationRequested)
             {
-                syncData.ExecuteSyncCycle();
+                syncData.ExecuteSyncCycle(cancellationToken);
 
                 try
                 {

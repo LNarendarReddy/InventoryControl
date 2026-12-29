@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Data;
 using System.Data.SqlClient;
+using System.Threading;
 
 namespace WarehouseCloudSync.Data
 {
@@ -65,7 +66,7 @@ namespace WarehouseCloudSync.Data
             }
         }
 
-        public void ProccessDayClosures()
+        public void ProccessDayClosures(CancellationToken cancellationToken = default(CancellationToken))
         {
             SqlTransaction transaction = null;
             object count = null;
@@ -100,8 +101,10 @@ namespace WarehouseCloudSync.Data
             {
                 if (count != null && int.TryParse(count.ToString(), out int countValue) && countValue > 0)
                 {
+                    // This batch is saved. The next sync cycle continues with the rest.
+                    cancellationToken.ThrowIfCancellationRequested();
                     SyncData.WriteWarehouseLine($"Continuing previous day closure process");
-                    ProccessDayClosures();
+                    ProccessDayClosures(cancellationToken);
                 }
             }
         }

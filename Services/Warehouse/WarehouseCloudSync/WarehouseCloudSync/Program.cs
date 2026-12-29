@@ -8,15 +8,23 @@ namespace WarehouseCloudSync
 {
     static class Program
     {
-        static Mutex singleton = new Mutex(true, "Global\\WarehouseCloudSync");
+        // Held until the program ends, so only one copy can sync at a time.
+        static Mutex singleton;
 
         /// <summary>
         /// The main entry point for the application.
         /// </summary>
         static void Main(string[] args)
         {
+            // The Windows service is installed with this argument. See Services\Deploy\Install-Services.ps1.
+            if (args != null && args.Length > 0 && string.Equals(args[0], "--service", StringComparison.OrdinalIgnoreCase))
+            {
+                SyncData.EnableDailyLog();
+                ServiceBase.Run(new NSRetailWareHouseCloudSync());
+                return;
+            }
 
-            if (!singleton.WaitOne(TimeSpan.Zero, true))
+            if (!TryAcquireSingleInstance())
             {
                 MessageBox.Show("Instance already running!!");
                 return;
@@ -40,6 +48,20 @@ namespace WarehouseCloudSync
                 coordinator.Start();
                 shutdownSignal.Wait();
                 coordinator.Stop(TimeSpan.FromSeconds(30));
+            }
+        }
+
+        internal static bool TryAcquireSingleInstance()
+        {
+            try
+            {
+                singleton = new Mutex(true, "Global\\WarehouseCloudSync", out bool createdNew);
+                return createdNew;
+            }
+            catch (UnauthorizedAccessException)
+            {
+                // Another Windows account is running it.
+                return false;
             }
         }
 

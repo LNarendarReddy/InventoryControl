@@ -29,13 +29,23 @@ namespace WarehouseCloudSync
 
         public void Stop(TimeSpan timeout)
         {
-            if (!started) return;
+            RequestStop();
+            WaitForStop(timeout);
+        }
 
-            cancellationTokenSource.Cancel();
+        public void RequestStop()
+        {
+            if (started) cancellationTokenSource.Cancel();
+        }
+
+        /// <summary>Returns true when all the workers have ended.</summary>
+        public bool WaitForStop(TimeSpan timeout)
+        {
+            if (!started) return true;
 
             try
             {
-                Task.WaitAll(runningTasks.Where(task => task != null).ToArray(), timeout);
+                return Task.WaitAll(runningTasks.Where(task => task != null).ToArray(), timeout);
             }
             catch (AggregateException ex)
             {
@@ -46,6 +56,7 @@ namespace WarehouseCloudSync
                         SyncData.WriteLine($"Application coordinator stop error: {innerException.Message}");
                     }
                 }
+                return true;
             }
         }
 

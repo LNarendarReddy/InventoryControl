@@ -11,6 +11,11 @@ namespace WarehouseCloudSync
     public class SyncData
     {
         static string logPath = null;
+        static string dailyLogFolder = null;
+        static DateTime dailyLogCleanedOn;
+        static readonly object dailyLogLock = new object();
+        const string DailyLogPrefix = "WarehouseSync-";
+        const int DailyLogKeepDays = 30;
 
         public SyncData() 
         {
@@ -32,7 +37,7 @@ namespace WarehouseCloudSync
             }
         }
 
-        public void ExecuteSyncCycle()
+        public void ExecuteSyncCycle(CancellationToken cancellationToken = default(CancellationToken))
         {
             try
             {
@@ -41,6 +46,7 @@ namespace WarehouseCloudSync
                 WriteWarehouseLine($"Warehouse sync started at {syncStartTime.ToLongTimeString()}");
                 WarehouseRepository warehouseRepository = new WarehouseRepository();
                 CloudRepository cloudRepository = new CloudRepository();
+                cancellationToken.ThrowIfCancellationRequested();
                 DataTable dtEntity = cloudRepository.GetEntityData(BranchID, "ToCloud");
 
                 //do stock moves so that item price changes can be picked before sync starts
@@ -50,6 +56,8 @@ namespace WarehouseCloudSync
 
                 foreach (DataRow entityRow in dtEntity.Rows)
                 {
+                    // Stops only between entities, so an entity is never left half way.
+                    cancellationToken.ThrowIfCancellationRequested();
                     string entityName = entityRow["ENTITYNAME"].ToString();
                     DataTable dtEntityWiseData = warehouseRepository.GetEntityWiseData(entityName, entityRow["SYNCDATE"]);
                     WriteWarehouseLine($"Found {dtEntityWiseData.Rows.Count} records to up sync in entity : {entityName} ");
@@ -64,6 +72,7 @@ namespace WarehouseCloudSync
                 dtEntity = cloudRepository.GetEntityData(BranchID, "FromCloud");
                 foreach (DataRow entityRow in dtEntity.Rows)
                 {
+                    cancellationToken.ThrowIfCancellationRequested();
                     string entityName = entityRow["ENTITYNAME"].ToString();
                     DataTable dtEntityWiseData = cloudRepository.GetEntityWiseData(entityName, entityRow["SYNCDATE"]);
                     WriteWarehouseLine($"Found {dtEntityWiseData.Rows.Count} records to down sync in entity : {entityName} ");
@@ -74,17 +83,56 @@ namespace WarehouseCloudSync
                     }
                 }
                 
+                cancellationToken.ThrowIfCancellationRequested();
                 WriteWarehouseLine("Proccesing Dayclosures started");
-                warehouseRepository.ProccessDayClosures();
+                warehouseRepository.ProccessDayClosures(cancellationToken);
                 WriteWarehouseLine("Proccesing Dayclosures completed");
 
                 WriteWarehouseLine($"Warehouse sync completed");
+            }
+            catch (OperationCanceledException)
+            {
+                WriteWarehouseLine("Warehouse sync stopped between steps. The next start continues from here.");
             }
             catch (Exception ex)
             {
                 WriteWarehouseLine(ex.Message);
                 WriteWarehouseLine(ex.StackTrace);
             }
+        }
+
+        /// <summary>
+        /// Writes one log file per day in the logs folder beside the program. A Windows service has no console window.
+        /// </summary>
+        public static void EnableDailyLog()
+        {
+            dailyLogFolder = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "logs");
+        }
+
+        private static void WriteDailyLog(string formattedLine)
+        {
+            if (dailyLogFolder == null) return;
+
+            // A logging problem, such as a full disk, must never stop the sync.
+            try
+            {
+                lock (dailyLogLock)
+                {
+                    DateTime today = DateTime.Today;
+                    if (dailyLogCleanedOn != today)
+                    {
+                        Directory.CreateDirectory(dailyLogFolder);
+                        foreach (string file in Directory.GetFiles(dailyLogFolder, DailyLogPrefix + "*.log"))
+                        {
+                            if (File.GetLastWriteTime(file) < today.AddDays(-DailyLogKeepDays)) File.Delete(file);
+                        }
+                        dailyLogCleanedOn = today;
+                    }
+                    File.AppendAllText(Path.Combine(dailyLogFolder, $"{DailyLogPrefix}{today:yyyyMMdd}.log"), formattedLine + Environment.NewLine);
+                }
+            }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
         }
 
         public static void WriteWarehouseLine(string line)
@@ -106,6 +154,7 @@ namespace WarehouseCloudSync
         {
             string formattedLine = $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] [{prefix}] {line}";
             Console.WriteLine(formattedLine);
+            WriteDailyLog(formattedLine);
 
             if (string.IsNullOrEmpty(logPath)) return;
 
