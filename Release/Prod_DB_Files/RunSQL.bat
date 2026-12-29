@@ -11,6 +11,7 @@ set "SERVER=.\SQLEXPRESS"
 set "DATABASE=C:\Windows\NSRetailPOS\NSRETAILPOS.MDF"
 set "SCRIPT=%~dp0POS_update.sql"
 set "LOGFILE=%TEMP%\POS_DB_Update.log"
+set "SQL_OUTPUT=%TEMP%\POS_DB_Update_%RANDOM%_%RANDOM%.tmp"
 
 REM ============================================================
 REM Start Update
@@ -60,9 +61,13 @@ echo [1/2] Connecting to SQL Server and database...
 echo [1/2] Connecting to SQL Server and database... >> "%LOGFILE%"
 
 sqlcmd -S "%SERVER%" -d "%DATABASE%" -E -C -b -r1 ^
--Q "SET NOCOUNT ON; SELECT 'Connected Server : ' + CAST(SERVERPROPERTY('ServerName') AS nvarchar(128)); SELECT 'Connected Database: ' + DB_NAME();" >> "%LOGFILE%" 2>&1
+-Q "SET NOCOUNT ON; SELECT 'Connected Server : ' + CAST(SERVERPROPERTY('ServerName') AS nvarchar(128)); SELECT 'Connected Database: ' + DB_NAME();" > "%SQL_OUTPUT%" 2>&1
+set "SQL_RESULT=%ERRORLEVEL%"
+type "%SQL_OUTPUT%" >> "%LOGFILE%"
 
-if errorlevel 1 (
+if not "%SQL_RESULT%"=="0" (
+    type "%SQL_OUTPUT%"
+    del "%SQL_OUTPUT%"
     echo.
     echo [ERROR] Unable to connect to SQL Server or database.
 
@@ -74,6 +79,7 @@ if errorlevel 1 (
 
     exit /b 1
 )
+del "%SQL_OUTPUT%"
 
 echo.
 echo [OK] Connection successful.
@@ -92,9 +98,13 @@ echo ------------------------------------------------------------
 echo [2/2] Running SQL update script... >> "%LOGFILE%"
 echo ------------------------------------------------------------ >> "%LOGFILE%"
 
-sqlcmd -S "%SERVER%" -d "%DATABASE%" -E -C -b -r1 -i "%SCRIPT%" >> "%LOGFILE%" 2>&1
+sqlcmd -S "%SERVER%" -d "%DATABASE%" -E -C -b -r1 -i "%SCRIPT%" > "%SQL_OUTPUT%" 2>&1
+set "SQL_RESULT=%ERRORLEVEL%"
+type "%SQL_OUTPUT%" >> "%LOGFILE%"
 
-if errorlevel 1 (
+if not "%SQL_RESULT%"=="0" (
+    type "%SQL_OUTPUT%"
+    del "%SQL_OUTPUT%"
     echo ------------------------------------------------------------
     echo.
     echo [ERROR] SQL update script FAILED.
@@ -108,6 +118,7 @@ if errorlevel 1 (
 
     exit /b 1
 )
+del "%SQL_OUTPUT%"
 
 REM ============================================================
 REM Success

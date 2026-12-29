@@ -283,7 +283,8 @@ CREATE TYPE [dbo].[POS_ITEMCODETYPE] AS TABLE(
 	[UPDATEDATE] [datetime] NULL,
 	[DELETEDDATE] [datetime] NULL,
 	[FREEITEMCODEID] [int] NULL,
-	[HSNCODE] [varchar](10) NULL
+	[HSNCODE] [varchar](10) NULL,
+	[IsDSCode] [bit] NULL
 )
 GO
 /****** Object:  UserDefinedTableType [dbo].[POS_ITEMGROUPDETAILTYPE]    Script Date: 05-12-2026 14:27:06 ******/
@@ -964,6 +965,7 @@ CREATE TABLE [dbo].[POS_ITEMCODE](
 	[DELETEDBY] [int] NULL,
 	[DELETEDDATE] [datetime] NULL,
 	[FREEITEMCODEID] [int] NULL,
+	[IsDSCode] [bit] NULL,
 PRIMARY KEY CLUSTERED 
 (
 	[ITEMCODEID] ASC
@@ -1552,16 +1554,16 @@ SET ANSI_NULLS ON
 GO
 SET QUOTED_IDENTIFIER ON
 GO
-CREATE FUNCTION [dbo].[UDF_GETOFFERS_V1] (@ItemPriceID INT, @Quantity INT) 
+CREATE   FUNCTION [dbo].[UDF_GETOFFERS_V1] (@ItemPriceID INT, @Quantity INT)
 RETURNS @Offer TABLE (ITEMPRICEID INT, OFFERID INT, OFFERAPPLIESTOID INT, DEALID INT, DEALAPPLIESTOID INT)
 AS
 BEGIN
 
-	DECLARE @ItemCodeID INT, @CategoryID INT, @MaxDate DATE, @OfferID INT, @DealID INT,@MRP DECIMAL(18,2)
-	SELECT @MaxDate = '2100-01-01'	 
+	DECLARE @ItemCodeID INT, @CategoryID INT, @MaxDate DATE, @OfferID INT, @DealID INT,@MRP DECIMAL(18,2), @ItemID int, @IsDSCode bit
+	SELECT @MaxDate = '2100-01-01'
 
-	SELECT @ItemCodeID = IC.ITEMCODEID, @CategoryID = I.CATEGORYID,@MRP = IP.MRP
-	FROM 
+	SELECT @ItemCodeID = IC.ITEMCODEID, @CategoryID = I.CATEGORYID,@MRP = IP.MRP, @ItemID=I.ITEMID, @IsDSCode=ISNULL(IC.IsDSCode,0)
+	FROM
 		POS_ITEMPRICE IP
 		INNER JOIN POS_ITEMCODE IC ON IC.ITEMCODEID = IP.ITEMCODEID
 		INNER JOIN POS_ITEM I ON I.ITEMID = IC.ITEMID
@@ -1570,28 +1572,39 @@ BEGIN
 	DECLARE @Offers TABLE (OFFERID INT, APPLIESTOID INT, OFFERTYPEID INT)
 
 	INSERT INTO @Offers
-	SELECT * FROM 
+	SELECT * FROM
 		(
 			SELECT OFR.OFFERID, OFR.APPLIESTOID, OFR.OFFERTYPEID
 			FROM
 				POS_OFFER OFR
 				INNER JOIN POS_OFFERBRANCH OFRB ON OFRB.OFFERID = OFR.OFFERID
-			WHERE 
+			WHERE
 				GETDATE() BETWEEN OFR.STARTDATE AND ISNULL(OFR.ENDDATE, @MaxDate)
 				AND OFR.ISACTIVE = 1
 				AND OFR.DELETEDDATE IS NULL
 				AND OFRB.DELETEDDATE IS NULL
 				AND OFR.APPLIESTOID = 1
-				AND EXISTS (SELECT 1 FROM POS_OFFERITEMMAP OFRIM WHERE OFRIM.OFFERID = OFR.OFFERID AND OFRIM.ITEMCODEID = @ItemCodeID AND OFRIM.DELETEDDATE IS NULL
-                    AND (OFR.OFFERTYPEID <> 1011 OR TRY_CONVERT(int, JSON_VALUE(
-                        CASE WHEN ISJSON(OFRIM.OFFERITEMCONFIG) = 1 THEN OFRIM.OFFERITEMCONFIG END,
-                        '$.ItemPriceID')) = @ItemPriceID))
+				AND EXISTS
+                (
+                    SELECT 1 FROM dbo.POS_OFFERITEMMAP OFRIM
+                    CROSS APPLY(SELECT CASE WHEN ISJSON(OFRIM.OFFERITEMCONFIG)=1 THEN OFRIM.OFFERITEMCONFIG END) J(Config)
+                    WHERE OFRIM.OFFERID=OFR.OFFERID AND OFRIM.DELETEDDATE IS NULL
+                      AND ((OFR.OFFERTYPEID<>1011 AND OFRIM.ITEMCODEID=@ItemCodeID)
+                        OR (OFR.OFFERTYPEID=1011 AND ISNULL(JSON_VALUE(J.Config,'$.Scope'),'')<>'SKU'
+                            AND OFRIM.ITEMCODEID=@ItemCodeID
+                            AND TRY_CONVERT(int,JSON_VALUE(J.Config,'$.ItemPriceID'))=@ItemPriceID)
+                        OR (OFR.OFFERTYPEID=1011 AND JSON_VALUE(J.Config,'$.Scope')='SKU' AND @IsDSCode=0
+                            AND TRY_CONVERT(int,JSON_VALUE(J.Config,'$.ItemID'))=@ItemID
+                            AND (JSON_VALUE(J.Config,'$.PriceBasedOn') IN ('MRP','SP')
+                              OR (JSON_VALUE(J.Config,'$.PriceBasedOn')='OP'
+                                  AND @MRP>TRY_CONVERT(decimal(10,2),JSON_VALUE(J.Config,'$.OfferPrice'))))))
+                )
 			UNION ALL
 			SELECT OFR.OFFERID, OFR.APPLIESTOID, OFR.OFFERTYPEID
 			FROM
 				POS_OFFER OFR
 				INNER JOIN POS_OFFERBRANCH OFRB ON OFRB.OFFERID = OFR.OFFERID
-			WHERE 
+			WHERE
 				GETDATE() BETWEEN OFR.STARTDATE AND ISNULL(OFR.ENDDATE, @MaxDate)
 				AND OFR.ISACTIVE = 1
 				AND OFR.DELETEDDATE IS NULL
@@ -1602,7 +1615,7 @@ BEGIN
 		) OFRMAIN
 	ORDER BY APPLIESTOID ASC, OFFERID DESC
 
-	
+
 	SELECT TOP 1 @OfferID = OFFERID
 	FROM @Offers
 	WHERE OFFERTYPEID IN (1, 2, 3)
@@ -1615,20 +1628,20 @@ BEGIN
 
 	INSERT INTO @Offer(ITEMPRICEID, OFFERID, DEALID)
 	SELECT @ItemPriceID, @OfferID, @DealID
-	
+
 	DECLARE @DealAppliedToCount INT
 
 	SELECT @DealAppliedToCount = COUNT(1)
 	FROM POS_OFFERITEMMAP WHERE OFFERID = @DealID
 
 	UPDATE OFRTMP
-	SET 
+	SET
 		OFRTMP.OFFERAPPLIESTOID = OFRID.APPLIESTOID
 		, OFRTMP.DEALAPPLIESTOID = @DealAppliedToCount --DLID.APPLIESTOID
-	FROM 
+	FROM
 		@Offer OFRTMP
-		LEFT JOIN POS_OFFER OFRID ON OFRID.OFFERID = OFRTMP.OFFERID 
-	
+		LEFT JOIN POS_OFFER OFRID ON OFRID.OFFERID = OFRTMP.OFFERID
+
 	RETURN
 END
 GO
@@ -2526,7 +2539,7 @@ SET ANSI_NULLS ON
 GO
 SET QUOTED_IDENTIFIER ON
 GO
-CREATE PROCEDURE [dbo].[POS_USP_RECALCULATE_OFFER1011]
+CREATE   PROCEDURE [dbo].[POS_USP_RECALCULATE_OFFER1011_LEGACY]
     @BillID int,
     @DealID int,
     @RefreshTax bit = 0
@@ -2675,12 +2688,172 @@ BEGIN
     FROM #ComboLines;
 END
 GO
+CREATE PROCEDURE [dbo].[POS_USP_RECALCULATE_OFFER1011]
+    @BillID int,
+    @DealID int,
+    @RefreshTax bit = 0
+AS
+BEGIN
+    SET NOCOUNT ON;
+    IF NOT EXISTS
+    (
+        SELECT 1 FROM dbo.POS_OFFERITEMMAP M
+        WHERE M.OFFERID=@DealID AND M.DELETEDDATE IS NULL
+          AND JSON_VALUE(CASE WHEN ISJSON(M.OFFERITEMCONFIG)=1 THEN M.OFFERITEMCONFIG END,'$.Scope')='SKU'
+    )
+    BEGIN
+        EXEC dbo.POS_USP_RECALCULATE_OFFER1011_LEGACY @BillID,@DealID,@RefreshTax;
+        RETURN;
+    END;
+
+    DECLARE @Minimum int;
+    SELECT @Minimum = NUMBEROFITEMS FROM dbo.POS_OFFER
+    WHERE OFFERID = @DealID AND OFFERTYPEID = 1011;
+
+    -- Legacy combo rows resolve through their anchor EAN. New rows carry ItemID.
+    SELECT COALESCE(TRY_CONVERT(int, JSON_VALUE(J.Config, '$.ItemID')), IC.ITEMID) AS ITEMID,
+           TRY_CONVERT(int, JSON_VALUE(J.Config, '$.RequiredQuantity')) AS RequiredQty,
+           JSON_VALUE(J.Config, '$.PriceBasedOn') AS Basis,
+           TRY_CONVERT(decimal(10,2), JSON_VALUE(J.Config, '$.OfferPrice')) AS OfferPrice
+    INTO #ComboConfig
+    FROM dbo.POS_OFFERITEMMAP M
+    LEFT JOIN dbo.POS_ITEMCODE IC ON IC.ITEMCODEID = M.ITEMCODEID
+    CROSS APPLY (SELECT CASE WHEN ISJSON(M.OFFERITEMCONFIG) = 1 THEN M.OFFERITEMCONFIG END) J(Config)
+    WHERE M.OFFERID = @DealID AND M.DELETEDDATE IS NULL;
+
+    IF EXISTS (SELECT ITEMID FROM #ComboConfig GROUP BY ITEMID HAVING COUNT(*) > 1)
+        THROW 51062, 'Duplicate SKUs in the combo. Check the offer configuration.', 1;
+    IF EXISTS (SELECT 1 FROM #ComboConfig WHERE ITEMID IS NULL OR ISNULL(RequiredQty,0) < 1
+               OR ISNULL(Basis,'') NOT IN ('MRP','SP','OP') OR (Basis='OP' AND (OfferPrice IS NULL OR OfferPrice < 0)))
+        THROW 51063, 'Invalid SKU, required quantity or price in the combo configuration.', 1;
+
+    -- Keep excluded and formerly discounted lines so they can return to ordinary pricing.
+    SELECT L.BILLDETAILID, L.ITEMPRICEID, L.QUANTITY, L.OFFERID, L.ProductQty
+    INTO #ComboCandidates
+    FROM
+    (
+        SELECT BD.BILLDETAILID, BD.ITEMPRICEID, BD.QUANTITY, BD.OFFERID, IC.ITEMID,
+               SUM(BD.QUANTITY) OVER (PARTITION BY BD.ITEMPRICEID) AS ProductQty
+        FROM dbo.POS_BILLDETAIL BD
+        JOIN dbo.POS_ITEMPRICE IP ON IP.ITEMPRICEID=BD.ITEMPRICEID
+        JOIN dbo.POS_ITEMCODE IC ON IC.ITEMCODEID=IP.ITEMCODEID
+        WHERE BD.BILLID = @BillID AND BD.DELETEDDATE IS NULL
+    ) L
+    WHERE L.OFFERID = @DealID OR EXISTS (SELECT 1 FROM #ComboConfig C WHERE C.ITEMID=L.ITEMID);
+
+    SELECT BD.BILLDETAILID, BD.ITEMPRICEID, BD.QUANTITY, P.MRP, P.SALEPRICE, IC.ITEMID,
+           CASE WHEN F.DEALID=@DealID AND ISNULL(IC.IsDSCode,0)=0
+                      AND I.DELETEDDATE IS NULL AND IC.DELETEDDATE IS NULL AND P.DELETEDDATE IS NULL
+                      AND (C.Basis <> 'OP' OR P.MRP > C.OfferPrice)
+                THEN C.RequiredQty END AS RequiredQty,
+           CASE C.Basis WHEN 'MRP' THEN P.MRP WHEN 'SP' THEN P.SALEPRICE WHEN 'OP' THEN C.OfferPrice END AS ComboPrice,
+           F.OFFERID AS RegularOfferID, CONVERT(decimal(10,2),NULL) AS RegularPrice,
+           CONVERT(int,0) AS ComboQty
+    INTO #ComboLines
+    FROM #ComboCandidates BD
+    JOIN dbo.POS_ITEMPRICE P ON P.ITEMPRICEID=BD.ITEMPRICEID
+    JOIN dbo.POS_ITEMCODE IC ON IC.ITEMCODEID=P.ITEMCODEID
+    JOIN dbo.POS_ITEM I ON I.ITEMID=IC.ITEMID
+    LEFT JOIN #ComboConfig C ON C.ITEMID=IC.ITEMID
+    CROSS APPLY dbo.UDF_GETOFFERS_V1(BD.ITEMPRICEID,BD.ProductQty) F
+    WHERE F.DEALID=@DealID OR BD.OFFERID=@DealID;
+
+    UPDATE #ComboLines SET RegularPrice=MRP-dbo.UDF_GET_DISCOUNTVALUE(RegularOfferID,ITEMPRICEID);
+    UPDATE #ComboLines SET RegularPrice=SALEPRICE, RegularOfferID=NULL
+    WHERE RegularPrice IS NULL OR RegularPrice>SALEPRICE;
+    IF EXISTS (SELECT 1 FROM #ComboLines WHERE RegularPrice IS NULL OR MRP IS NULL OR RegularPrice<0 OR QUANTITY<0
+               OR (RequiredQty IS NOT NULL AND (ComboPrice IS NULL OR ComboPrice<0 OR ComboPrice>MRP)))
+        THROW 51063, 'Invalid price or quantity for a combo SKU.', 1;
+
+    IF ISNULL(@Minimum,0)>=2
+    BEGIN
+        -- EANs and MRPs share one capacity; a SKU fills at most one slot per set.
+        SELECT ITEMID, RequiredQty, SUM(CONVERT(bigint,QUANTITY))/RequiredQty AS Capacity,
+               CONVERT(bigint,0) AS UsedSlots
+        INTO #ComboProducts FROM #ComboLines WHERE RequiredQty IS NOT NULL
+        GROUP BY ITEMID, RequiredQty;
+
+        DECLARE @Sets bigint=0, @Upper bigint, @Trial bigint;
+        SELECT @Upper=SUM(Capacity)/@Minimum FROM #ComboProducts;
+        WHILE @Sets<@Upper
+        BEGIN
+            SET @Trial=(@Upper+@Sets+1)/2;
+            IF (SELECT SUM(CASE WHEN Capacity<@Trial THEN Capacity ELSE @Trial END) FROM #ComboProducts)>=@Trial*@Minimum
+                SET @Sets=@Trial;
+            ELSE SET @Upper=@Trial-1;
+        END;
+
+        DECLARE @RemainingSlots bigint=@Sets*@Minimum, @ItemID int, @PackQty int,
+                @SlotsToUse bigint,@TopQty bigint,@TopSaving decimal(10,2),@Units bigint;
+        WHILE @RemainingSlots>0
+        BEGIN
+            SET @ItemID=NULL;
+            -- Evaluate the next required pack for each SKU using its best remaining units.
+            -- Marginal pack savings decrease, so taking the best next pack preserves savings
+            -- while the per-SKU set cap preserves distinctness and maximum complete sets.
+            ;WITH Available AS
+            (
+                SELECT L.ITEMID,L.BILLDETAILID,L.QUANTITY-L.ComboQty AS Qty,P.RequiredQty,
+                       L.RegularPrice-L.ComboPrice AS Saving,
+                       SUM(CONVERT(bigint,L.QUANTITY-L.ComboQty)) OVER
+                         (PARTITION BY L.ITEMID ORDER BY L.RegularPrice-L.ComboPrice DESC,L.BILLDETAILID ROWS UNBOUNDED PRECEDING)
+                         -(L.QUANTITY-L.ComboQty) AS PriorQty
+                FROM #ComboLines L JOIN #ComboProducts P ON P.ITEMID=L.ITEMID
+                WHERE L.RequiredQty IS NOT NULL AND L.QUANTITY>L.ComboQty AND P.UsedSlots<@Sets AND P.UsedSlots<P.Capacity
+            )
+            SELECT TOP (1) @ItemID=ITEMID,@PackQty=RequiredQty
+            FROM Available WHERE PriorQty<RequiredQty
+            GROUP BY ITEMID,RequiredQty
+            ORDER BY SUM(Saving*CASE WHEN Qty<RequiredQty-PriorQty THEN Qty ELSE RequiredQty-PriorQty END) DESC,ITEMID;
+
+            IF @ItemID IS NULL THROW 51063, 'Unable to allocate a complete combo set.', 1;
+            -- Batch packs with identical marginal savings. Large quantities must not
+            -- execute one iteration per unit/set; a mixed-price boundary uses one pack.
+            SELECT @TopSaving=MAX(RegularPrice-ComboPrice) FROM #ComboLines
+            WHERE ITEMID=@ItemID AND RequiredQty IS NOT NULL AND QUANTITY>ComboQty;
+            SELECT @TopQty=SUM(CONVERT(bigint,QUANTITY-ComboQty)) FROM #ComboLines
+            WHERE ITEMID=@ItemID AND RequiredQty IS NOT NULL AND QUANTITY>ComboQty
+              AND RegularPrice-ComboPrice=@TopSaving;
+            SET @SlotsToUse=CASE WHEN @TopQty/@PackQty>0 THEN @TopQty/@PackQty ELSE 1 END;
+            SELECT @SlotsToUse=CASE WHEN @SlotsToUse>@Sets-UsedSlots THEN @Sets-UsedSlots ELSE @SlotsToUse END FROM #ComboProducts WHERE ITEMID=@ItemID;
+            IF @SlotsToUse>@RemainingSlots SET @SlotsToUse=@RemainingSlots;
+            SET @Units=@SlotsToUse*@PackQty;
+            ;WITH Available AS
+            (
+                SELECT BILLDETAILID,QUANTITY-ComboQty AS Qty,
+                       SUM(CONVERT(bigint,QUANTITY-ComboQty)) OVER
+                         (ORDER BY RegularPrice-ComboPrice DESC,BILLDETAILID ROWS UNBOUNDED PRECEDING)
+                         -(QUANTITY-ComboQty) AS PriorQty
+                FROM #ComboLines WHERE ITEMID=@ItemID AND RequiredQty IS NOT NULL AND QUANTITY>ComboQty
+            )
+            UPDATE L SET ComboQty=L.ComboQty+CASE WHEN A.Qty<@Units-A.PriorQty THEN A.Qty ELSE @Units-A.PriorQty END
+            FROM #ComboLines L JOIN Available A ON A.BILLDETAILID=L.BILLDETAILID WHERE A.PriorQty<@Units;
+            UPDATE #ComboProducts SET UsedSlots=UsedSlots+@SlotsToUse WHERE ITEMID=@ItemID;
+            SET @RemainingSlots=@RemainingSlots-@SlotsToUse;
+        END;
+    END;
+
+    UPDATE BD SET BILLEDAMOUNT=V.Amount, DISCOUNT=L.MRP*L.QUANTITY-V.Amount,
+                  OFFERID=CASE WHEN L.ComboQty>0 THEN @DealID ELSE L.RegularOfferID END
+    FROM dbo.POS_BILLDETAIL BD JOIN #ComboLines L ON L.BILLDETAILID=BD.BILLDETAILID
+    CROSS APPLY (SELECT L.RegularPrice*(L.QUANTITY-L.ComboQty)+ISNULL(L.ComboPrice,0)*L.ComboQty) V(Amount);
+
+    IF @RefreshTax=1
+        UPDATE BD SET GSTVALUE=T.Tax,CGST=ROUND((BD.BILLEDAMOUNT-T.Tax)*G.CGST/100,2),
+                      SGST=ROUND((BD.BILLEDAMOUNT-T.Tax)*G.SGST/100,2),CESS=ROUND((BD.BILLEDAMOUNT-T.Tax)*G.CESS/100,2)
+        FROM dbo.POS_BILLDETAIL BD JOIN #ComboLines L ON L.BILLDETAILID=BD.BILLDETAILID
+        JOIN dbo.POS_GSTDETAIL G ON G.GSTID=BD.GSTID
+        CROSS APPLY (SELECT ROUND(BD.BILLEDAMOUNT-BD.BILLEDAMOUNT/(100+G.CGST+G.SGST+G.CESS)*100,2)) T(Tax);
+
+    SELECT BILLDETAILID,QUANTITY,ComboQty,QUANTITY-ComboQty,0 FROM #ComboLines;
+END
+GO
 /****** Object:  StoredProcedure [dbo].[POS_USP_CU_BILLDETAIL_V2]    Script Date: 05-12-2026 14:27:06 ******/
 SET ANSI_NULLS ON
 GO
 SET QUOTED_IDENTIFIER ON
 GO
-CREATE PROCEDURE [dbo].[POS_USP_CU_BILLDETAIL_V2]
+CREATE   PROCEDURE [dbo].[POS_USP_CU_BILLDETAIL_V2]
 @BillID int
     , @ItemPriceID INT
     , @Quantity INT
@@ -2691,9 +2864,9 @@ CREATE PROCEDURE [dbo].[POS_USP_CU_BILLDETAIL_V2]
     , @BillOfferPrice DECIMAL(7, 2) = 0
 AS
 BEGIN
-    
+
     DECLARE @QuantityOrWeightMultiplier DECIMAL(7, 2)
-        
+
     SELECT
         @BillDetailID = BILLDETAILID,
     @Quantity = @Quantity + ISNULL(BD.QUANTITY, 0),
@@ -2703,25 +2876,30 @@ BEGIN
     AND BD.ITEMPRICEID = @ItemPriceID
     AND BD.DELETEDDATE IS NULL
     AND @BillDetailID <= 0  AND @IsBillOfferItem = 0
-    
+
     SELECT
         @QuantityOrWeightMultiplier = CASE WHEN ISNULL(I.ISOPENITEM, 0) = 0 THEN @Quantity ELSE @WeightInKgs END
     FROM POS_ITEMPRICE IP
     INNER JOIN POS_ITEMCODE IC ON IC.ITEMCODEID = IP.ITEMCODEID
     INNER JOIN POS_ITEM I ON I.ITEMID = IC.ITEMID
     WHERE IP.ITEMPRICEID = @ItemPriceID
-    
+
+    DECLARE @PreviousComboID int;
+    SELECT @PreviousComboID=BD.OFFERID FROM dbo.POS_BILLDETAIL BD
+    JOIN dbo.POS_OFFER O ON O.OFFERID=BD.OFFERID AND O.OFFERTYPEID=1011
+    WHERE BD.BILLDETAILID=@BillDetailID;
+
     IF ISNULL(@BillDetailID, 0) <= 0
     BEGIN
         DECLARE @SNo INT
-            
+
         SELECT @SNo = MAX(SNO) FROM POS_BILLDETAIL WHERE BILLID = @BillID AND DELETEDDATE IS NULL
         SELECT @SNo = ISNULL(@SNo, 0) + 1
-        
+
         INSERT INTO POS_BILLDETAIL(BILLID, ITEMPRICEID, QUANTITY, WEIGHTINKGS, CREATEDDATE, GSTID, SNO)
         SELECT @BillID, @ItemPriceID, @Quantity, @WeightInKgs, GETDATE(), GSTID, @SNo
         FROM POS_ITEMPRICE WHERE ITEMPRICEID = @ItemPriceID
-        
+
         SET @BillDetailID = SCOPE_IDENTITY()
     END
     ELSE
@@ -2732,42 +2910,42 @@ BEGIN
         UPDATEDDATE = GETDATE()
         WHERE BILLDETAILID = @BillDetailID
     END
-    
+
     DECLARE @OfferID INT,
         @DealID INT,
 		@OfferAppliesToID INT,
 		@DealAppliesToID INT,
 		@SpecialDiscountPer DECIMAL(4, 2),
 		@DealTypeID INT = 0
-    
+
     SELECT
         @OfferID = OFFERID,
 		@OfferAppliesToID = OFFERAPPLIESTOID,
 		@DealID = DEALID,
 		@DealAppliesToID = DEALAPPLIESTOID
     FROM UDF_GETOFFERS_V1(@ItemPriceID,@Quantity) WHERE @IsBillOfferItem = 0
-    
+
     SELECT @DealTypeID = OFFERTYPEID FROM POS_OFFER WHERE OFFERID = @DealID AND ISNULL(@DealID,0) > 0
-    
+
     SELECT @OfferID = NULL,@OfferAppliesToID = null
     FROM POS_ITEMPRICE IP
     WHERE IP.ITEMPRICEID = @ItemPriceID AND IP.MRP - DBO.UDF_GET_DISCOUNTVALUE(@OfferID, @ItemPriceID) > IP.SALEPRICE
-    
+
     CREATE TABLE #BilledGroupItems(BILLDETAILID INT, TOTALQUANTITY INT, MRPQUANTITY INT, SALEPRICEQUANTITY INT, FREEQUANTITY INT)
-    
+
     SELECT @SpecialDiscountPer = SPLDISCPER FROM POS_BILL WHERE BILLID = @BillID
-    
+
     IF(ISNULL(@SpecialDiscountPer, 0.0) > 0.0)
     BEGIN
-        
+
         --If a special discount is applied, ignore all offers and deals
         SELECT @OfferID = NULL, @DealID = NULL
-        
+
         DECLARE @SalePrice DECIMAL(7, 2), @DiscountValue DECIMAL(7 ,2)
-            
+
         SELECT @SalePrice = IP.SALEPRICE, @DiscountValue = (IP.SALEPRICE * @SpecialDiscountPer) / 100
         FROM POS_ITEMPRICE IP WHERE IP.ITEMPRICEID = @ItemPriceID
-        
+
         -- update billed amount and discount based on overall special discount
         UPDATE BD
         SET
@@ -2779,18 +2957,18 @@ BEGIN
         INNER JOIN POS_ITEMCODE IC ON IC.ITEMCODEID = IP.ITEMCODEID
         INNER JOIN POS_ITEM I ON I.ITEMID = IC.ITEMID
         WHERE BD.BILLDETAILID = @BillDetailID
-        
+
         -- insert into # table so that GST is calculated and values are sent back to UI
         INSERT INTO #BilledGroupItems(BILLDETAILID) SELECT @BillDetailID
-        
+
     END
-    
+
     -- if there is no offer and no deal, update billed amount directly
     ELSE IF ISNULL(@DealID, 0) = 0 AND ISNULL(@OfferID, 0) = 0
     BEGIN
         UPDATE BD
         SET
-            BD.BILLEDAMOUNT  = CASE WHEN @IsBillOfferItem = 1 THEN @BillOfferPrice ELSE IP.SALEPRICE END * @QuantityOrWeightMultiplier, 
+            BD.BILLEDAMOUNT  = CASE WHEN @IsBillOfferItem = 1 THEN @BillOfferPrice ELSE IP.SALEPRICE END * @QuantityOrWeightMultiplier,
 			BD.DISCOUNT  = ((IP.MRP - CASE WHEN @IsBillOfferItem = 1 THEN @BillOfferPrice ELSE IP.SALEPRICE END) * @QuantityOrWeightMultiplier)
         FROM
         POS_BILLDETAIL BD
@@ -2803,13 +2981,13 @@ BEGIN
     BEGIN
         DECLARE @MRP DECIMAL(10, 2), @OfferDiscount DECIMAL(10, 2)
         SELECT @MRP = MRP FROM POS_ITEMPRICE WHERE ITEMPRICEID = @ItemPriceID
-        
+
         -- if only offer exists, apply offer directly
         IF ISNULL(@DealID, 0) = 0 AND ISNULL(@OfferID, 0) > 0
         BEGIN
-            
+
             SELECT @OfferDiscount = dbo.UDF_GET_DISCOUNTVALUE(@OfferID, @ItemPriceID) * @QuantityOrWeightMultiplier
-            
+
             UPDATE BD
             SET
                 BD.BILLEDAMOUNT  = (@MRP * @QuantityOrWeightMultiplier) - @OfferDiscount
@@ -2836,7 +3014,7 @@ BEGIN
 				@Quantity,
 				@QuantityOrWeightMultiplier
 		END
-        
+
         ELSE IF ISNULL(@DealID, 0) > 0 AND @DealTypeID = 1006
         BEGIN
             INSERT INTO #BilledGroupItems
@@ -2855,6 +3033,18 @@ BEGIN
 	SELECT @BillDetailID, @Quantity, 0, 0, 0
 	WHERE NOT EXISTS ( SELECT 1 FROM #BilledGroupItems WHERE BILLDETAILID = @BillDetailID)
 
+    -- If a price/DS/config change makes this scan ineligible, undo its previous
+    -- combo across the bill as well. Keep the returned line list unique.
+    IF @PreviousComboID IS NOT NULL AND @PreviousComboID<>ISNULL(@DealID,0)
+       AND ISNULL(@SpecialDiscountPer,0)=0 AND @IsBillOfferItem=0
+    BEGIN
+        DECLARE @PreviousComboLines TABLE(ID int,Qty int,ComboQty int,NormalQty int,FreeQty int);
+        INSERT @PreviousComboLines EXEC dbo.POS_USP_RECALCULATE_OFFER1011 @BillID,@PreviousComboID;
+        INSERT #BilledGroupItems(BILLDETAILID,TOTALQUANTITY,MRPQUANTITY,SALEPRICEQUANTITY,FREEQUANTITY)
+        SELECT L.ID,L.Qty,L.ComboQty,L.NormalQty,L.FreeQty FROM @PreviousComboLines L
+        WHERE NOT EXISTS(SELECT 1 FROM #BilledGroupItems G WHERE G.BILLDETAILID=L.ID);
+    END;
+
     -- The POS scan transaction rolls back the entire pricing group on error.
     IF EXISTS
     (
@@ -2868,7 +3058,7 @@ BEGIN
 
 	-- recalculate GST in case of offer or deals
 	UPDATE BD
-	SET 
+	SET
 		BD.GSTVALUE = ROUND(BD.BILLEDAMOUNT - ((BD.BILLEDAMOUNT / (100 + GST.CGST + GST.SGST + GST.CESS)) * 100), 2)
 	FROM POS_BILLDETAIL BD
 		INNER JOIN #BilledGroupItems BGI ON BGI.BILLDETAILID = BD.BILLDETAILID
@@ -2892,7 +3082,7 @@ BEGIN
 		BD.CGST, BD.SGST, BD.IGST, BD.CESS,
 		BD.GSTVALUE, BD.GSTID,GST.CGST AS CGSTDESC,
 		GST.SGST AS SGSTDESC,GST.CESS AS CESSDESC,
-		ISNULL(I.ISOPENITEM,0) AS ISOPENITEM, DISCOUNT, BD.OFFERID, 
+		ISNULL(I.ISOPENITEM,0) AS ISOPENITEM, DISCOUNT, BD.OFFERID,
 		CASE WHEN OFRTYP.OFFERTYPEID = 1010 THEN
 			OFRTYP.OFFERTYPECODE
 			+ '('
@@ -3409,7 +3599,7 @@ CREATE PROC [dbo].[POS_USP_CU_ITEMCODE]
 AS
 BEGIN
 	UPDATE IC
-	SET 
+	SET
 		IC.ITEMID = UPDATEDIC.ITEMID
 		, IC.ITEMCODE = UPDATEDIC.ITEMCODE
 		, IC.CREATEDDATE = UPDATEDIC.CREATEDDATE
@@ -3417,12 +3607,13 @@ BEGIN
 		, IC.DELETEDDATE = UPDATEDIC.DELETEDDATE
 		, IC.FREEITEMCODEID = UPDATEDIC.FREEITEMCODEID
 		, IC.HSNCODE = UPDATEDIC.HSNCODE
-	FROM 
-		POS_ITEMCODE IC 
+		, IC.IsDSCode = ISNULL(UPDATEDIC.IsDSCode,0)
+	FROM
+		POS_ITEMCODE IC
 		INNER JOIN @ItemCodes UPDATEDIC ON UPDATEDIC.ITEMCODEID = IC.ITEMCODEID
 
-	INSERT INTO POS_ITEMCODE(ITEMCODEID, ITEMID, ITEMCODE, CREATEDDATE, UPDATEDATE, DELETEDDATE, FREEITEMCODEID)
-	SELECT ITEMCODEID, ITEMID, ITEMCODE, CREATEDDATE, UPDATEDATE, DELETEDDATE, FREEITEMCODEID 
+	INSERT INTO POS_ITEMCODE(ITEMCODEID, ITEMID, ITEMCODE, CREATEDDATE, UPDATEDATE, DELETEDDATE, FREEITEMCODEID, HSNCODE, IsDSCode)
+	SELECT ITEMCODEID, ITEMID, ITEMCODE, CREATEDDATE, UPDATEDATE, DELETEDDATE, FREEITEMCODEID, HSNCODE, ISNULL(IsDSCode,0)
 	FROM @ItemCodes UPDATEDIC
 	WHERE NOT EXISTS
 		(
@@ -3430,8 +3621,6 @@ BEGIN
 		)
 
 END
-
-
 GO
 /****** Object:  StoredProcedure [dbo].[POS_USP_CU_ITEMGROUP]    Script Date: 05-12-2026 14:27:06 ******/
 SET ANSI_NULLS ON
@@ -4715,8 +4904,19 @@ CREATE   PROCEDURE [dbo].[POS_USP_R_BILL]
  @BillID INT,                     
  @DaySequenceID INT                                
 AS                                
-BEGIN                                
-                                
+BEGIN
+    -- Drafts are reloadable only on their creation calendar date.
+    -- Keep closed-bill lookup/printing and day-closure behavior unchanged.
+    DECLARE @Today date = CONVERT(date, GETDATE());
+    IF EXISTS
+    (
+        SELECT 1 FROM dbo.POS_BILL
+        WHERE BILLID = @BillID AND BILLSTATUS = 2
+          AND (CREATEDDATE IS NULL OR CREATEDDATE < @Today
+               OR CREATEDDATE >= DATEADD(day, 1, @Today))
+    )
+        THROW 51070, 'Only draft bills created today can be loaded.', 1;
+
 	 DECLARE @LastBillID INT                                
 	 SELECT @LastBillID = LASTBILLID FROM POS_DAYSEQUENCE WHERE DAYSEQUENCEID = @DaySequenceID                                
                                 
@@ -5001,6 +5201,8 @@ BEGIN
   POS_BILL B    
   INNER JOIN POS_BILLDETAIL BD ON BD.BILLID = B.BILLID    
  WHERE B.BILLSTATUS = 2 AND B.DELETEDBY IS NULL AND BD.DELETEDDATE IS NULL AND B.DAYCLOSUREID IS NULL   
+   AND B.CREATEDDATE >= CONVERT(date, GETDATE())
+   AND B.CREATEDDATE < DATEADD(day, 1, CONVERT(date, GETDATE()))
  GROUP BY B.BILLID, B.BILLNUMBER    
 END
 GO

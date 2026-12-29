@@ -595,8 +595,15 @@ namespace NSRetailPOS
             draftListForm.ShowDialog();
             if (draftListForm.SelectedDraftBillID > 0)
             {
-                DataSet dsBillDetails = billingRepository.GetBill(daySequenceID, draftListForm.SelectedDraftBillID);
-                LoadBillData(dsBillDetails);
+                try
+                {
+                    DataSet dsBillDetails = billingRepository.GetBill(daySequenceID, draftListForm.SelectedDraftBillID);
+                    LoadBillData(dsBillDetails);
+                }
+                catch (Exception ex)
+                {
+                    Utility.ShowError(ex);
+                }
             }
         }
 

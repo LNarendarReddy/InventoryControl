@@ -1,13 +1,13 @@
 # NSRetail releases
 
-Double-click **ReleasePOS.bat** or **ReleaseWarehouse.bat**. Review the prepared version and file list. Answer **N** at the upload prompt for a local build. To publish, choose **Y** and type **PUBLISH**. Cloud version changes remain manual.
+Double-click **ReleasePOS.bat** or **ReleaseWarehouse.bat**. In the POS menu, option **4** builds and uploads the installer directly. For the other options, answer **N** at the upload prompt for a local build. To publish, choose **Y** and type **PUBLISH**. Cloud version changes remain manual.
 
 | Launcher | Mode | Existing installations | Fresh installations |
 | --- | --- | --- | --- |
 | POS | UI | App EXE, updater and selected DLLs | Installer with the current database |
 | POS | DB | Reviewed SQL and RunSQL.bat | Installer with the last released application |
 | POS | Both | UI and DB files | Installer with both changes |
-| POS | Installer | No counter update | Repackage the released application and template |
+| POS | Installer | No counter update | Rebuild the solution in Release and package the current repository database |
 | Warehouse | UI | NSRetail.exe installer | Same installer |
 | Warehouse | Installer | Rebuild from current source at the same version | Same installer |
 
@@ -25,6 +25,7 @@ From the Release folder, use Windows PowerShell or run the batch files. With an 
 .\ReleasePOS.bat -Mode DB -Patch "D:\Patches\next.sql"
 .\ReleasePOS.bat -Mode Both -Patch "D:\Patches\next.sql"
 .\ReleasePOS.bat -Mode Installer
+.\ReleasePOS.bat -Mode Installer -Publish
 .\ReleaseWarehouse.bat -Mode UI
 ~~~
 
@@ -34,7 +35,7 @@ Use actual DLL names from the Release output. Review changed DLLs before publish
 
 Provide the reviewed upgrade as a separate SQL file so the previous Prod_DB_Files\POS_update.sql remains available to bring the repository template up to the current version. The patch must target the usual counter database using USE [C:\Windows\NSRetailPOS\NSRETAILPOS.MDF] and run safely twice. Follow the existing transaction and version checks. Prepare explicit SQL versions that match the installer DB target. A header like -- POS 1.8.4 to 1.8.5 identifies the baseline for the cached template. The launcher copies the reviewed patch unchanged. The patch must set DBVersion after the changes succeed. Only run trusted, reviewed SQL.
 
-The script copies the repository template through LocalDB, tests the patch twice and checks the fresh database. It never runs the upgrade against the attached source. A successful publish caches the new template backup for the next release. Keep the Artifacts directory private and preserve its current POS backup, app pointer and referenced build directory.
+For UI, DB and Both modes, the script stages the database through LocalDB, validates the database, and tests the patch twice when one is included. Installer mode packages the repository MDF/LDF as prepared and takes a LocalDB snapshot if the template is attached. It does not apply SQL patches. Keep the Artifacts directory private and preserve its current POS backup, app pointer and referenced build directory.
 
 ## Publishing and recovery
 
