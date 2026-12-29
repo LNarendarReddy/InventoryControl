@@ -27,7 +27,7 @@ public class ApiExceptionHandler(ILogger<ApiExceptionHandler> logger) : IExcepti
         if (status >= 500) logger.LogError(exception, "Request failed: {Path}", context.Request.Path);
 
         context.Response.StatusCode = status;
-        await context.Response.WriteAsJsonAsync(new { message }, cancellationToken);
+        await context.Response.WriteAsJsonAsync(new ErrorResponse(message), cancellationToken);
         return true;
     }
 }

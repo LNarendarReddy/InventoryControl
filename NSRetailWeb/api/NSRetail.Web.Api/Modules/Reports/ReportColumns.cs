@@ -2,8 +2,6 @@ using NSRetail.Web.Api.Core;
 
 namespace NSRetail.Web.Api.Modules.Reports;
 
-public record ReportColumn(string Name, string Title, string Type, bool Total, bool Hidden);
-
 /// <summary>Column names and totals, following SearchCriteriaBase and frmReportPlaceHolder in the Windows app.</summary>
 public static class ReportColumns
 {

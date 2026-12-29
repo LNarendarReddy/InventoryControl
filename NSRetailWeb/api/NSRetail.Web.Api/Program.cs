@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Hosting.WindowsServices;
 using NSRetail.Web.Api.Core;
 using NSRetail.Web.Api.Modules.Dashboard;
@@ -51,9 +52,23 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
 });
 builder.Services.AddAuthorization();
 
-// One entry per module. A new module adds its own folder under Modules and one line here.
-IWebModule[] modules = [new DashboardModule(), new ReportsModule()];
-foreach (var module in modules) module.AddServices(builder.Services);
+builder.Services.AddControllers(options => options.SuppressImplicitRequiredAttributeForNonNullableReferenceTypes = true)
+    .ConfigureApiBehaviorOptions(options =>
+    {
+        // Every error has the same shape: { "message": "..." }.
+        options.SuppressMapClientErrors = true;
+        options.InvalidModelStateResponseFactory = _ => new BadRequestObjectResult(new ErrorResponse("The request is not valid."));
+    });
+
+// Dashboard
+builder.Services.AddScoped<DashboardService>();
+
+// Reports. Every class in Modules/Reports/Definitions is found by itself.
+builder.Services.AddSingleton<ReportMenu>();
+builder.Services.AddSingleton<ReportResults>();
+builder.Services.AddScoped<ReportService>();
+foreach (var type in typeof(Report).Assembly.GetTypes().Where(type => !type.IsAbstract && type.IsSubclassOf(typeof(Report))))
+    builder.Services.AddSingleton(typeof(Report), type);
 
 var app = builder.Build();
 app.Services.GetRequiredService<Database>();
@@ -96,12 +111,8 @@ app.UseRouting(); // After the files, because the page address below matches eve
 app.UseAuthentication();
 app.UseAuthorization();
 
-var api = app.MapGroup("/api");
-api.MapAuth();
-var signedIn = api.MapGroup("").RequireAuthorization().AddEndpointFilter<ActiveUserFilter>();
-signedIn.MapAppInfo();
-foreach (var module in modules) module.MapEndpoints(signedIn.MapGroup(module.RoutePrefix));
-api.MapFallback("{**path}", () => Results.NotFound());
+app.MapControllers();
+app.MapFallback("/api/{**path}", () => Results.NotFound());
 if (servesPages)
 {
     app.MapGet("/assets/{**path}", () => Results.NotFound());

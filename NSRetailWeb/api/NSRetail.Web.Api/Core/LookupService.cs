@@ -4,11 +4,6 @@ using Microsoft.Extensions.Caching.Memory;
 
 namespace NSRetail.Web.Api.Core;
 
-public record Branch(int Id, string Name, bool IsWarehouse);
-public record Category(int Id, string Name);
-public record Supplier(int Id, string Name);
-public record ItemCode(int ItemCodeId, int ItemId, string Code, string SkuCode, string Name);
-
 /// <summary>Master lists shared by all modules. Refresh Data clears them, as in the Windows app.</summary>
 public class LookupService(Database database, IMemoryCache cache)
 {

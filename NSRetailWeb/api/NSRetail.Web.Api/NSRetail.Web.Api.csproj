@@ -7,6 +7,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Using Include="NSRetail.Web.Api.Models" />
+  </ItemGroup>
+
+  <ItemGroup>
     <EmbeddedResource Include="Modules\Reports\ReportMenu.json" />
     <Content Remove="Modules\Reports\ReportMenu.json" />
     <Content Update="appsettings.Local.json" CopyToPublishDirectory="Never" />

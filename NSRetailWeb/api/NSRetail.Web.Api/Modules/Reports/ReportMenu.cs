@@ -4,7 +4,6 @@ using NSRetail.Web.Api.Core;
 namespace NSRetail.Web.Api.Modules.Reports;
 
 public record MenuNode(string Id, string Title, string? AccessKey, List<MenuNode> Children);
-public record MenuItem(string Id, string Title, bool Available, List<MenuItem> Children);
 
 /// <summary>The report menu of the Windows app (frmMain.cs), in the same order and with the same access keys.</summary>
 public class ReportMenu

@@ -24,27 +24,6 @@ public record Filter(string Id, string Label, FilterKind Kind, bool Required = t
     public bool AdjustsDates { get; init; }
 }
 
-public class ReportInput
-{
-    public DateOnly? AsOnDate { get; init; }
-    public DateOnly? FromDate { get; init; }
-    public DateOnly? ToDate { get; init; }
-    public string? Periodicity { get; init; }
-    public int[] Branches { get; init; } = [];
-    public int[] Categories { get; init; } = [];
-    public int? ItemId { get; init; }
-    public int? ItemCodeId { get; init; }
-    /// <summary>Selected entries of the Choice and Choices filters, by filter id.</summary>
-    public Dictionary<string, int[]> Choices { get; init; } = [];
-    public bool Running { get; init; }
-    public string[] Includes { get; init; } = [];
-
-    public DateTime From => FromDate!.Value.ToDateTime(TimeOnly.MinValue);
-    public DateTime To => ToDate!.Value.ToDateTime(TimeOnly.MinValue);
-    public bool Has(string include) => Includes.Contains(include);
-    public int[] Chosen(string filter) => Choices.GetValueOrDefault(filter) ?? [];
-}
-
 public record ReportContext(Database Database, LookupService Lookups, CurrentUser User, HashSet<string> Access, CancellationToken Cancel);
 
 /// <summary>

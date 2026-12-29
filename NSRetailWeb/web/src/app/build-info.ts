@@ -3,6 +3,10 @@ export const versionDate = '29-12-2026'
 /** Shown under Build info, newest first. */
 export const buildNotes = [
   {
+    version: '0.5.5',
+    notes: ['The web API is arranged in controllers and models. Nothing changes on the screens.'],
+  },
+  {
     version: '0.5.4',
     notes: [
       'New dashboard sections: Sales by classification, sub classification, brand and manufacturer. Each has a total and follows the dates and the branch.',

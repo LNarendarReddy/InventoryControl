@@ -7,7 +7,9 @@ The web version of the NSRetail Windows application. Reports come first. The oth
 | Folder | What it holds |
 |---|---|
 | `api/NSRetail.Web.Api/Core` | Sign-in, access rights, database, shared lists. Used by every module. |
-| `api/NSRetail.Web.Api/Modules/<Module>` | One folder for each module, such as `Reports`. |
+| `api/NSRetail.Web.Api/Controllers` | One controller for each module, and `AuthController` and `AppController` for sign-in and the header. A controller only takes the request and returns the answer. |
+| `api/NSRetail.Web.Api/Models` | The classes that are received from and sent to the browser. |
+| `api/NSRetail.Web.Api/Modules/<Module>` | The work of each module, such as `DashboardService`, `ReportService` and the report definitions. |
 | `web/src/app` | Sign-in page, header, status bar, theme, build info. Shown on every page. |
 | `web/src/components` | Shared controls. |
 | `web/src/modules/<module>` | The screens of one module, such as `reports`. |
@@ -50,7 +52,7 @@ The screen, totals, layout, grouping and Excel export need no new code.
 
 ## Add a module
 
-1. API: add `Modules/<Module>` with a class that implements `IWebModule`, and list it in `Program.cs`.
+1. API: add `Controllers/<Module>Controller.cs`, based on `SignedInController`, with `[Route("api/<module>")]` and `[RequireModule("<id>", "<title>")]`. The id is in `Core/ModuleAccess.cs`. Put its classes in `Models`, its work in `Modules/<Module>/<Module>Service.cs`, and list the service in `Program.cs`.
 2. Web: add `src/modules/<id>` and list it in `src/app/modules.ts`. Its tab in the header then opens.
 
 For each release, update the version in `web/package.json`, and the date and notes in `web/src/app/build-info.ts`.

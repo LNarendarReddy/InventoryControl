@@ -43,14 +43,3 @@ public class AccessService(Database database, IMemoryCache cache)
     public static bool Has(HashSet<string> access, string? key) =>
         string.IsNullOrEmpty(key) || access.Contains(key.Contains("::") ? key : $"{key}::View");
 }
-
-/// <summary>Stops deleted users, and users who must first change a one-time password.</summary>
-public class ActiveUserFilter(CurrentUser user, AccessService access) : IEndpointFilter
-{
-    public async ValueTask<object?> InvokeAsync(EndpointFilterInvocationContext context, EndpointFilterDelegate next)
-    {
-        if (await access.GetAsync(user.UserId) is null) return Results.Unauthorized();
-        if (user.MustChangePassword) throw new UserException("Change your password first.", 403);
-        return await next(context);
-    }
-}
